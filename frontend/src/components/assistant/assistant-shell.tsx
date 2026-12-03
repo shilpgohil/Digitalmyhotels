@@ -280,8 +280,13 @@ export function AssistantShell() {
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
-  const [dragOffsetY, setDragOffsetY] = useState<number | null>(null);
-  const dragStartRef = useRef<{ y: number; time: number } | null>(null);
+  const mobileSheetRef = useRef<HTMLElement | null>(null);
+  const dragInfoRef = useRef<{
+    startY: number;
+    lastY: number;
+    startTime: number;
+    baseHeightPx: number;
+  } | null>(null);
 
   if (!enabled) return null;
 
@@ -292,63 +297,79 @@ export function AssistantShell() {
     const target = e.target as HTMLElement | null;
     if (target?.closest("button[data-no-drag]")) return;
     const y = e.touches[0]?.clientY;
-    if (typeof y !== "number") return;
-    dragStartRef.current = { y, time: Date.now() };
-    setDragOffsetY(0);
+    const sheet = mobileSheetRef.current;
+    if (typeof y !== "number" || !sheet) return;
+    sheet.style.transition = "none";
+    dragInfoRef.current = {
+      startY: y,
+      lastY: y,
+      startTime: Date.now(),
+      baseHeightPx: sheet.getBoundingClientRect().height,
+    };
   };
 
   const handleSheetTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!dragStartRef.current) return;
+    const info = dragInfoRef.current;
+    const sheet = mobileSheetRef.current;
+    if (!info || !sheet) return;
     const y = e.touches[0]?.clientY;
     if (typeof y !== "number") return;
-    setDragOffsetY(y - dragStartRef.current.y);
+    info.lastY = y;
+    const dy = y - info.startY;
+    const vh = window.innerHeight || 800;
+
+    if (dy < 0) {
+      // Dragging up: smoothly expand height up to 94% of viewport
+      const nextH = Math.min(vh * 0.94, info.baseHeightPx - dy);
+      sheet.style.transform = "translate3d(0, 0, 0)";
+      sheet.style.height = `${Math.round(nextH)}px`;
+    } else if (mobileSnap === "full") {
+      // Dragging down from full: shrink height until half, then translate down
+      const minHalf = vh * 0.68;
+      const targetH = info.baseHeightPx - dy;
+      if (targetH >= minHalf) {
+        sheet.style.transform = "translate3d(0, 0, 0)";
+        sheet.style.height = `${Math.round(targetH)}px`;
+      } else {
+        sheet.style.height = `${Math.round(minHalf)}px`;
+        sheet.style.transform = `translate3d(0, ${Math.round(minHalf - targetH)}px, 0)`;
+      }
+    } else {
+      // Dragging down from half: pure GPU translate3d
+      sheet.style.height = `${Math.round(info.baseHeightPx)}px`;
+      sheet.style.transform = `translate3d(0, ${Math.round(dy)}px, 0)`;
+    }
   };
 
   const handleSheetTouchEnd = () => {
-    if (!dragStartRef.current || dragOffsetY === null) {
-      dragStartRef.current = null;
-      setDragOffsetY(null);
-      return;
+    const info = dragInfoRef.current;
+    const sheet = mobileSheetRef.current;
+    dragInfoRef.current = null;
+    if (sheet) {
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+      sheet.style.height = "";
     }
-    const elapsed = Math.max(1, Date.now() - dragStartRef.current.time);
-    const velocity = dragOffsetY / elapsed; // px/ms (+ down, - up)
+    if (!info) return;
+
+    const dy = info.lastY - info.startY;
+    const elapsed = Math.max(1, Date.now() - info.startTime);
+    const velocity = dy / elapsed;
 
     if (mobileSnap === "half") {
-      if (dragOffsetY < -45 || velocity < -0.35) {
+      if (dy < -40 || velocity < -0.3) {
         setMobileSnap("full");
-      } else if (dragOffsetY > 75 || velocity > 0.45) {
+      } else if (dy > 70 || velocity > 0.4) {
         setMobileSnap("closed");
       }
     } else if (mobileSnap === "full") {
-      if (dragOffsetY > 170 || velocity > 0.9) {
+      if (dy > 165 || velocity > 0.85) {
         setMobileSnap("closed");
-      } else if (dragOffsetY > 55 || velocity > 0.35) {
+      } else if (dy > 50 || velocity > 0.3) {
         setMobileSnap("half");
       }
     }
-
-    dragStartRef.current = null;
-    setDragOffsetY(null);
   };
-
-  const mobileSheetStyle: React.CSSProperties = (() => {
-    const baseVh = mobileSnap === "full" ? "92dvh" : "68dvh";
-    if (dragOffsetY === null) return { height: baseVh };
-    if (dragOffsetY < 0) {
-      return {
-        height: `min(94dvh, calc(${baseVh} + ${Math.round(-dragOffsetY)}px))`,
-      };
-    }
-    if (mobileSnap === "full") {
-      return {
-        height: `max(45dvh, calc(92dvh - ${Math.round(dragOffsetY)}px))`,
-      };
-    }
-    return {
-      height: baseVh,
-      transform: `translateY(${Math.round(dragOffsetY)}px)`,
-    };
-  })();
 
   return (
     <>
@@ -357,10 +378,10 @@ export function AssistantShell() {
         aria-label={t("title")}
         aria-hidden={!isOpen}
         className={cn(
-          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[490px] xl:w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[490px] xl:w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] will-change-transform transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
           isOpen
-            ? "pointer-events-auto translate-x-0 scale-100 opacity-100"
-            : "pointer-events-none translate-x-8 scale-[0.98] opacity-0",
+            ? "pointer-events-auto translate-x-0 opacity-100"
+            : "pointer-events-none translate-x-6 opacity-0",
         )}
       >
         <FluidShaderBg active={isOpen} boost={boostShader} />
@@ -424,27 +445,28 @@ export function AssistantShell() {
       <div
         aria-hidden={!mobileOpen}
         className={cn(
-          "lg:hidden fixed inset-0 z-40 transition-opacity duration-300",
+          "lg:hidden fixed inset-0 z-40 transition-opacity duration-250",
           mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
         )}
       >
         <div
           onClick={() => setMobileSnap("closed")}
           className={cn(
-            "absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300",
+            "absolute inset-0 bg-black/15 transition-opacity duration-250",
             mobileOpen ? "opacity-100" : "opacity-0",
           )}
           aria-hidden
         />
         <section
+          ref={mobileSheetRef}
           aria-label={t("title")}
           className={cn(
-            "pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px]",
-            dragOffsetY === null &&
-              "transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px] will-change-transform transition-[transform,height,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
             mobileOpen ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
           )}
-          style={mobileSheetStyle}
+          style={{
+            height: mobileSnap === "full" ? "92dvh" : "68dvh",
+          }}
         >
           <FluidShaderBg active={mobileOpen} boost={boostShader} />
 
