@@ -188,27 +188,8 @@ export function AssistantComposer({
   };
 
   const switchVoiceLang = () => {
-    const nextLang = voiceLang === "en-IN" ? "hi-IN" : "en-IN";
-    setVoiceLang(nextLang);
-    if (voiceOn) {
-      const merged = commitInterimToText();
-      const oldRec = recRef.current;
-      recRef.current = null;
-      if (oldRec) {
-        oldRec.onresult = null;
-        oldRec.onerror = null;
-        oldRec.onend = () => {
-          startVoiceWithLang(nextLang, merged);
-        };
-        try {
-          oldRec.stop();
-        } catch {
-          startVoiceWithLang(nextLang, merged);
-        }
-      } else {
-        startVoiceWithLang(nextLang, merged);
-      }
-    }
+    if (voiceOn) return;
+    setVoiceLang((prev) => (prev === "en-IN" ? "hi-IN" : "en-IN"));
   };
 
   const handleSubmit = () => {
@@ -264,13 +245,9 @@ export function AssistantComposer({
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={switchVoiceLang}
-                className="pg-press rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#121211] ring-1 ring-black/10"
-              >
+              <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#4E4D48] ring-1 ring-black/10">
                 {voiceLang === "en-IN" ? "EN" : "HI"}
-              </button>
+              </span>
               <button
                 type="button"
                 onClick={stopVoice}
@@ -349,14 +326,16 @@ export function AssistantComposer({
                     <Mic className="size-3" aria-hidden />
                     <span>{voiceOn ? t("stop") : t("voiceBtn")}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={switchVoiceLang}
-                    className="pg-press inline-flex h-7 items-center rounded-full bg-black/[0.045] px-2 text-[10px] font-semibold text-[#4E4D48] hover:bg-black/[0.08]"
-                    title="Switch voice language (EN / HI)"
-                  >
-                    {voiceLang === "en-IN" ? "EN" : "HI"}
-                  </button>
+                  {!voiceOn && (
+                    <button
+                      type="button"
+                      onClick={switchVoiceLang}
+                      className="pg-press inline-flex h-7 items-center rounded-full bg-black/[0.045] px-2 text-[10px] font-semibold text-[#4E4D48] hover:bg-black/[0.08]"
+                      title="Select voice language before speaking (EN / HI)"
+                    >
+                      {voiceLang === "en-IN" ? "EN" : "HI"}
+                    </button>
+                  )}
                 </>
               )}
             </div>
