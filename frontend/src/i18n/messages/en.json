@@ -2353,6 +2353,15 @@
     "close": "Close",
     "resizeSheet": "Resize panel",
     "triggerLabel": "DMH AI",
-    "triggerShort": "AI"
+    "triggerShort": "AI",
+    "greetingMorning": "Good morning, {name}",
+    "greetingAfternoon": "Good afternoon, {name}",
+    "greetingEvening": "Good evening, {name}",
+    "welcomeBubbleHint": "Need tonight's room status, pending dues, or daily closing?",
+    "notifTapToCheck": "Tap Ask AI for instant details.",
+    "notifGroupedTitle": "{count} new hotel updates",
+    "notifGroupedBody": "{latest} (+{more} more)",
+    "notifAskAi": "Ask AI",
+    "notifOpen": "Open"
   }
 }

@@ -307,6 +307,13 @@ export function NotificationsBell() {
     if (hasNewUnread) {
       playNotificationSound();
       showBatchSystemNotifications(newUnreadItems);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("dmh:new-notifications", {
+            detail: { items: newUnreadItems },
+          }),
+        );
+      }
     }
   }, [notifications.data, allowedCategories]);
 

@@ -133,13 +133,13 @@ export function AssistantMarkdown({
           key={blockKey++}
           className="pg-msg-rise my-2 overflow-x-auto rounded-xl border border-black/[0.08] bg-white/65 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-sm"
         >
-          <table className="w-full min-w-[420px] border-collapse text-left text-[12px]">
+          <table className="w-full min-w-[360px] border-collapse text-left text-[11.5px]">
             <thead>
               <tr className="border-b border-black/[0.08] bg-[#0F172A]/[0.045]">
                 {headers.map((h, idx) => (
                   <th
                     key={idx}
-                    className="whitespace-nowrap px-3 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#4E4D48]"
+                    className="whitespace-nowrap px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#4E4D48]"
                   >
                     {parseInline(h)}
                   </th>
@@ -156,7 +156,7 @@ export function AssistantMarkdown({
                     <td
                       key={cIdx}
                       className={cn(
-                        "px-3 py-2 text-[#121211] align-top",
+                        "px-2.5 py-1.5 text-[#121211] align-top",
                         /^[\d₹Rs.,\s%-]+$/i.test(cell) && "font-tabular whitespace-nowrap",
                       )}
                     >

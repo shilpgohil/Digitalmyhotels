@@ -2353,6 +2353,15 @@
     "close": "बंद करें",
     "resizeSheet": "पैनल का आकार बदलें",
     "triggerLabel": "DMH AI",
-    "triggerShort": "AI"
+    "triggerShort": "AI",
+    "greetingMorning": "सुप्रभात, {name}",
+    "greetingAfternoon": "नमस्कार, {name}",
+    "greetingEvening": "शुभ संध्या, {name}",
+    "welcomeBubbleHint": "आज रात के कमरे, बकाया या दैनिक क्लोज़िंग देखना है?",
+    "notifTapToCheck": "तुरंत विवरण के लिए AI से पूछें।",
+    "notifGroupedTitle": "{count} नए होटल अपडेट",
+    "notifGroupedBody": "{latest} (+{more} अन्य)",
+    "notifAskAi": "AI से पूछें",
+    "notifOpen": "खोलें"
   }
 }

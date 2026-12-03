@@ -29,12 +29,14 @@ export function AssistantComposer({
   onSend,
   onStop,
   onVoiceChange,
+  onInputFocus,
   compact = false,
 }: {
   readonly isStreaming: boolean;
   readonly onSend: (text: string) => void;
   readonly onStop: () => void;
   readonly onVoiceChange?: (active: boolean) => void;
+  readonly onInputFocus?: () => void;
   readonly compact?: boolean;
 }) {
   const t = useTranslations("assistant");
@@ -177,6 +179,7 @@ export function AssistantComposer({
               ref={textareaRef}
               rows={compact ? 1 : 2}
               value={text}
+              onFocus={() => onInputFocus?.()}
               onChange={(e) => {
                 const v = e.target.value;
                 setText(v);

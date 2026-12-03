@@ -24,10 +24,12 @@ function ConversationBody({
   compact = false,
   onNavigate,
   onVoiceChange,
+  onInputFocus,
 }: {
   readonly compact?: boolean;
   readonly onNavigate?: () => void;
   readonly onVoiceChange: (v: boolean) => void;
+  readonly onInputFocus?: () => void;
 }) {
   const t = useTranslations("assistant");
   const { user } = useAuth();
@@ -174,7 +176,9 @@ function ConversationBody({
       <div
         className={cn(
           "pointer-events-none absolute left-0 right-0 bottom-0 z-20 pt-8",
-          compact ? "px-3.5 pb-3.5" : "px-4 pb-4",
+          compact
+            ? "px-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]"
+            : "px-4 pb-4",
         )}
         style={{
           background:
@@ -188,6 +192,7 @@ function ConversationBody({
             onSend={(txt) => void sendMessage(txt)}
             onStop={stopStreaming}
             onVoiceChange={onVoiceChange}
+            onInputFocus={onInputFocus}
           />
         </div>
       </div>
@@ -275,11 +280,75 @@ export function AssistantShell() {
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
+  const [dragOffsetY, setDragOffsetY] = useState<number | null>(null);
+  const dragStartRef = useRef<{ y: number; time: number } | null>(null);
 
   if (!enabled) return null;
 
   const boostShader = isStreaming || voiceActive;
   const mobileOpen = mobileSnap !== "closed";
+
+  const handleSheetTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button[data-no-drag]")) return;
+    const y = e.touches[0]?.clientY;
+    if (typeof y !== "number") return;
+    dragStartRef.current = { y, time: Date.now() };
+    setDragOffsetY(0);
+  };
+
+  const handleSheetTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return;
+    const y = e.touches[0]?.clientY;
+    if (typeof y !== "number") return;
+    setDragOffsetY(y - dragStartRef.current.y);
+  };
+
+  const handleSheetTouchEnd = () => {
+    if (!dragStartRef.current || dragOffsetY === null) {
+      dragStartRef.current = null;
+      setDragOffsetY(null);
+      return;
+    }
+    const elapsed = Math.max(1, Date.now() - dragStartRef.current.time);
+    const velocity = dragOffsetY / elapsed; // px/ms (+ down, - up)
+
+    if (mobileSnap === "half") {
+      if (dragOffsetY < -45 || velocity < -0.35) {
+        setMobileSnap("full");
+      } else if (dragOffsetY > 75 || velocity > 0.45) {
+        setMobileSnap("closed");
+      }
+    } else if (mobileSnap === "full") {
+      if (dragOffsetY > 170 || velocity > 0.9) {
+        setMobileSnap("closed");
+      } else if (dragOffsetY > 55 || velocity > 0.35) {
+        setMobileSnap("half");
+      }
+    }
+
+    dragStartRef.current = null;
+    setDragOffsetY(null);
+  };
+
+  const mobileSheetStyle: React.CSSProperties = (() => {
+    const baseVh = mobileSnap === "full" ? "92dvh" : "68dvh";
+    if (dragOffsetY === null) return { height: baseVh };
+    if (dragOffsetY < 0) {
+      return {
+        height: `min(94dvh, calc(${baseVh} + ${Math.round(-dragOffsetY)}px))`,
+      };
+    }
+    if (mobileSnap === "full") {
+      return {
+        height: `max(45dvh, calc(92dvh - ${Math.round(dragOffsetY)}px))`,
+      };
+    }
+    return {
+      height: baseVh,
+      transform: `translateY(${Math.round(dragOffsetY)}px)`,
+    };
+  })();
 
   return (
     <>
@@ -288,7 +357,7 @@ export function AssistantShell() {
         aria-label={t("title")}
         aria-hidden={!isOpen}
         className={cn(
-          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[460px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[490px] xl:w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           isOpen
             ? "pointer-events-auto translate-x-0 scale-100 opacity-100"
             : "pointer-events-none translate-x-8 scale-[0.98] opacity-0",
@@ -370,22 +439,28 @@ export function AssistantShell() {
         <section
           aria-label={t("title")}
           className={cn(
-            "pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px]",
+            dragOffsetY === null &&
+              "transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
             mobileOpen ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
           )}
-          style={{
-            height: mobileSnap === "full" ? "92dvh" : "68dvh",
-          }}
+          style={mobileSheetStyle}
         >
           <FluidShaderBg active={mobileOpen} boost={boostShader} />
 
-          {/* Grab Pill + Header */}
-          <div className="relative z-10 shrink-0 px-4 pt-2.5 pb-2 border-b border-black/[0.06]">
+          {/* Swipable Grab Pill + Header */}
+          <div
+            onTouchStart={handleSheetTouchStart}
+            onTouchMove={handleSheetTouchMove}
+            onTouchEnd={handleSheetTouchEnd}
+            onTouchCancel={handleSheetTouchEnd}
+            className="relative z-10 shrink-0 touch-none select-none px-4 pt-2.5 pb-2 border-b border-black/[0.06]"
+          >
             <button
               type="button"
               aria-label={t("resizeSheet")}
               onClick={() => setMobileSnap(mobileSnap === "half" ? "full" : "half")}
-              className="mx-auto mb-2 block h-1 w-10 rounded-full bg-black/15"
+              className="mx-auto mb-2 block h-1.5 w-12 rounded-full bg-black/20"
             />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -397,6 +472,7 @@ export function AssistantShell() {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  data-no-drag
                   onClick={() => setHistoryOpen((v) => !v)}
                   aria-label={t("recentThreads")}
                   className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
@@ -405,6 +481,7 @@ export function AssistantShell() {
                 </button>
                 <button
                   type="button"
+                  data-no-drag
                   onClick={() => {
                     setHistoryOpen(false);
                     startNewThread();
@@ -416,6 +493,7 @@ export function AssistantShell() {
                 </button>
                 <button
                   type="button"
+                  data-no-drag
                   onClick={() => setMobileSnap("closed")}
                   aria-label={t("close")}
                   className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
@@ -432,6 +510,9 @@ export function AssistantShell() {
             <ConversationBody
               compact
               onVoiceChange={setVoiceActive}
+              onInputFocus={() => {
+                if (mobileSnap === "half") setMobileSnap("full");
+              }}
               onNavigate={() => setMobileSnap("closed")}
             />
           </div>

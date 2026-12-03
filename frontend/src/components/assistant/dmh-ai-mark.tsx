@@ -1,5 +1,6 @@
 "use client";
 
+import { ShaderOrb } from "@/components/assistant/shader-orb";
 import { cn } from "@/lib/utils";
 
 interface DmhAiMarkProps {
@@ -10,13 +11,13 @@ interface DmhAiMarkProps {
 }
 
 /**
- * DigitalMyHotels AI Emblem — Navy (#0F172A) & Champagne Gold (#C89B3C)
- * architectural crest + 4-point intelligence star, matching the platform's
- * hospitality brand identity with a subtle animated gold aura when streaming.
+ * Living DigitalMyHotels AI Emblem — layers the 60fps revolving Champagne Gold
+ * & Deep Navy silk-plasma ShaderOrb behind the DigitalMyHotels architectural
+ * roofline + intelligence-star crest.
  */
 export function DmhAiMark({
   size = 34,
-  active = false,
+  active = true,
   boost = false,
   className,
 }: DmhAiMarkProps) {
@@ -25,44 +26,49 @@ export function DmhAiMark({
       style={{ width: size, height: size }}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center rounded-full select-none transition-transform duration-300",
-        boost && "scale-[1.04]",
+        boost && "scale-[1.06]",
         className,
       )}
       aria-hidden
     >
-      {/* Soft Champagne Gold aura ring when active/streaming */}
+      {/* Revolving champagne-gold outer ring */}
       <span
         className={cn(
-          "pointer-events-none absolute -inset-[2px] rounded-full transition-opacity duration-500",
+          "pointer-events-none absolute -inset-[2px] rounded-full animate-spin transition-opacity duration-500",
           boost
-            ? "opacity-100 animate-spin [animation-duration:4s] bg-[conic-gradient(from_0deg,rgba(200,155,60,0.08),rgba(200,155,60,0.85),rgba(15,23,42,0.2),rgba(200,155,60,0.08))]"
+            ? "[animation-duration:2.6s] opacity-100 bg-[conic-gradient(from_0deg,rgba(232,200,120,0.15),rgba(232,200,120,0.95),rgba(23,94,119,0.5),rgba(232,200,120,0.15))]"
             : active
-              ? "opacity-75 bg-[linear-gradient(135deg,rgba(200,155,60,0.55),rgba(15,23,42,0.18))]"
-              : "opacity-0",
+              ? "[animation-duration:7s] opacity-85 bg-[conic-gradient(from_0deg,rgba(214,173,92,0.12),rgba(214,173,92,0.68),rgba(15,23,42,0.28),rgba(214,173,92,0.12))]"
+              : "opacity-35 bg-[linear-gradient(135deg,rgba(214,173,92,0.4),rgba(15,23,42,0.2))]",
         )}
       />
 
-      {/* Inner Navy + Gold Crest Badge */}
-      <span className="relative flex size-full items-center justify-center rounded-full bg-gradient-to-br from-[#0F172A] via-[#172542] to-[#0B1120] shadow-[inset_0_1px_1px_rgba(255,255,255,0.24),0_2px_8px_rgba(15,23,42,0.22)] ring-1 ring-[#D6AD5C]/45">
+      {/* 60fps revolving silk-plasma core */}
+      <ShaderOrb
+        size={size}
+        active={active || boost}
+        boost={boost}
+        className="relative z-[1] ring-1 ring-[#D6AD5C]/45"
+      />
+
+      {/* Crisp DMH Architectural Crest + Star overlay */}
+      <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center rounded-full bg-[#0B1120]/25">
         <svg
           viewBox="0 0 24 24"
-          className="size-[58%] text-[#E8C878]"
+          className="size-[56%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          {/* Architectural Hotel Roofline / Crown */}
           <path
             d="M4.5 18.5H19.5M6.5 18.5V10.5L12 6.5L17.5 10.5V18.5"
-            stroke="currentColor"
-            strokeWidth="1.65"
+            stroke="#FFF4D4"
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity="0.92"
           />
-          {/* Intelligence Sparkle inside the arch */}
           <path
-            d="M12 10.2L12.75 12.45L15 13.2L12.75 13.95L12 16.2L11.25 13.95L9 13.2L11.25 12.45L12 10.2Z"
-            fill="#F4DC9A"
+            d="M12 10.1L12.78 12.42L15.1 13.2L12.78 13.98L12 16.3L11.22 13.98L8.9 13.2L11.22 12.42L12 10.1Z"
+            fill="#FFE69E"
           />
         </svg>
       </span>
