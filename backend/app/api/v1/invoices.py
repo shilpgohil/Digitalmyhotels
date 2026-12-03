@@ -229,6 +229,7 @@ async def public_invoice_detail(
 @router.get("/public/{invoice_id}/pdf")
 async def public_invoice_pdf(
     invoice_id: UUID,
+    download: bool = False,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Public read-only invoice PDF for direct customer download via WhatsApp/SMS."""
@@ -247,10 +248,11 @@ async def public_invoice_pdf(
     )
     pdf = await invoices_service.render_invoice_pdf(db, tenant, invoice_id)
     fname = f"invoice-{invoice.invoice_number}.pdf"
+    disp = "attachment" if download else "inline"
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{fname}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{fname}"'},
     )
 
 

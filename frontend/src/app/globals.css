@@ -1016,3 +1016,12 @@ html[lang="hi"] textarea::placeholder {
   font-size: 0.875rem;
 }
 
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+}
+

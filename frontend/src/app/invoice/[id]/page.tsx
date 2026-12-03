@@ -122,28 +122,31 @@ export default function PublicInvoicePage({
   }, [id]);
 
   const handleDownloadPdf = async () => {
-    const pdfUrl = `/api/v1/invoices/public/${id}/pdf`;
-    window.open(pdfUrl, "_blank", "noopener,noreferrer");
+    const pdfUrl = `/api/v1/invoices/public/${id}/pdf?download=1`;
     try {
       setDownloading(true);
-      const res = await fetch(pdfUrl);
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        const cleanName = (data?.guest_name || "Guest")
-          .replace(/[^\w\s-]/g, "")
-          .trim()
-          .replace(/\s+/g, "_");
-        a.download = `Invoice_${data?.invoice_number || id}_${cleanName}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const res = await fetch(pdfUrl, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`PDF download failed (${res.status})`);
       }
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) {
+        throw new Error("Received empty PDF");
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const cleanName = (data?.guest_name || "Guest")
+        .replace(/[^\w\s-]/g, "")
+        .trim()
+        .replace(/\s+/g, "_");
+      a.download = `Invoice_${data?.invoice_number || id}_${cleanName}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
-      // PDF opened in new tab anyway
+      window.location.assign(pdfUrl);
     } finally {
       setDownloading(false);
     }
@@ -167,7 +170,7 @@ export default function PublicInvoicePage({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+      <div className="h-full overflow-y-auto overscroll-y-contain bg-slate-50 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-2xl bg-white rounded-2xl shadow-sm border p-6 space-y-4 animate-pulse">
           <div className="h-6 bg-slate-200 rounded w-1/3" />
           <div className="h-4 bg-slate-100 rounded w-1/2" />
@@ -179,7 +182,7 @@ export default function PublicInvoicePage({
 
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 text-center">
+      <div className="h-full overflow-y-auto overscroll-y-contain bg-slate-50 flex flex-col items-center justify-center p-4 text-center">
         <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border p-8 space-y-4">
           <AlertCircle className="size-12 text-rose-500 mx-auto" />
           <h1 className="text-xl font-bold text-slate-800">Invoice Not Found</h1>
@@ -198,7 +201,7 @@ export default function PublicInvoicePage({
     Number(data.igst_amount || 0);
 
   return (
-    <div className="min-h-screen bg-slate-100 py-6 px-3 sm:py-10 sm:px-6 print:bg-white print:p-0">
+    <div className="h-full overflow-y-auto overscroll-y-contain bg-slate-100 py-6 px-3 sm:py-10 sm:px-6 print:h-auto print:overflow-visible print:bg-white print:p-0">
       <div className="max-w-2xl mx-auto space-y-4">
         {/* Verification banner */}
         <div className="flex items-center justify-between gap-2 bg-navy-950 text-white rounded-xl px-4 py-2.5 text-xs shadow-sm print:hidden">

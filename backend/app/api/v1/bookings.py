@@ -486,6 +486,7 @@ async def public_booking_registration_detail(
 @router.get("/public/{booking_id}/voucher/pdf")
 async def public_booking_voucher_pdf(
     booking_id: UUID,
+    download: bool = False,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Public read-only booking voucher PDF for direct customer download via WhatsApp."""
@@ -505,16 +506,18 @@ async def public_booking_voucher_pdf(
     pdf = await bookings_service.render_booking_voucher_pdf(db, tenant, booking_id)
     bn = booking.booking_number
     fname = f"voucher-{bn}.pdf"
+    disp = "attachment" if download else "inline"
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{fname}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{fname}"'},
     )
 
 
 @router.get("/public/{booking_id}/registration/pdf")
 async def public_booking_registration_pdf(
     booking_id: UUID,
+    download: bool = False,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Public read-only guest stay registration card PDF for direct customer download."""
@@ -534,8 +537,9 @@ async def public_booking_registration_pdf(
     pdf = await bookings_service.render_registration_slip_pdf(db, tenant, booking_id)
     bn = booking.booking_number
     fname = f"stay-slip-{bn}.pdf"
+    disp = "attachment" if download else "inline"
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{fname}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{fname}"'},
     )
