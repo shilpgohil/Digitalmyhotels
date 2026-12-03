@@ -34,6 +34,7 @@ from app.services import (
     attendance,
     bookings,
     expenses,
+    guests,
     housekeeping,
     invoices,
     notifications,
@@ -41,6 +42,7 @@ from app.services import (
     payments,
     reports,
     rooms,
+    staff,
     stay,
     subscriptions,
 )
@@ -105,7 +107,7 @@ class RoomsHkInput(BaseModel):
 class BookingsStayInput(BaseModel):
     action: str = Field(
         default="current_guests",
-        pattern="^(current_guests|list_bookings|arrivals_today|overdue_and_missed)$",
+        pattern="^(current_guests|list_bookings|arrivals_today|overdue_and_missed|guest_lookup)$",
     )
     status: str | None = None
     query: str | None = None
@@ -114,7 +116,10 @@ class BookingsStayInput(BaseModel):
 class FinanceGstInput(BaseModel):
     action: str = Field(
         default="payment_summary",
-        pattern="^(payment_summary|checkout_quote|billing_history|invoices|gst_summary|restaurant_billing)$",
+        pattern=(
+            "^(payment_summary|revenue_report|checkout_quote|billing_history|"
+            "invoices|gst_summary|restaurant_billing)$"
+        ),
     )
     booking_number_or_room: str | None = None
     from_date: str | None = None
@@ -135,7 +140,7 @@ class OpsExpensesInput(BaseModel):
 class WorkforceInput(BaseModel):
     action: str = Field(
         default="today_attendance",
-        pattern="^(today_attendance|anomalies|leaves)$",
+        pattern="^(today_attendance|anomalies|leaves|staff_directory)$",
     )
     on_date: str | None = None
 
@@ -143,7 +148,7 @@ class WorkforceInput(BaseModel):
 class ConfigAuditInput(BaseModel):
     action: str = Field(
         default="hotel_overview",
-        pattern="^(hotel_overview|subscription|notifications)$",
+        pattern="^(hotel_overview|subscription|notifications|audit_logs)$",
     )
 
 
@@ -441,6 +446,33 @@ async def _exec_bookings_stay(
             ),
         )
 
+    if args.action == "guest_lookup":
+        g_list, total = await guests.list_guests(
+            db, tenant, query=args.query, limit=25, offset=0
+        )
+        return ToolExecResult(
+            tool_name="bookings_stay_domain",
+            domain_label="Guest Directory",
+            json_text=_dump(
+                {
+                    "total_matching": total,
+                    "guests": [
+                        {
+                            "id": g.id,
+                            "full_name": g.full_name,
+                            "phone": g.normalized_phone,
+                            "id_proof_type": g.id_proof_type,
+                            "id_last4": g.id_last4,
+                            "country": g.country,
+                            "city": g.city,
+                            "state": g.state,
+                        }
+                        for g in g_list[:20]
+                    ],
+                }
+            ),
+        )
+
     # list_bookings
     b_list, total = await bookings.list_bookings(
         db, tenant, status=args.status, query=args.query, limit=30, offset=0
@@ -619,6 +651,32 @@ async def _exec_finance_gst(
             json_text=_dump(rest.model_dump()),
         )
 
+    if args.action == "revenue_report":
+        rev = await reports.revenue(db, tenant, f_date, t_date)
+        occ = await reports.occupancy(db, tenant, f_date, t_date)
+        cards.append(
+            {
+                "kind": "ops_snapshot",
+                "title": f"Revenue & Occupancy ({f_date.isoformat()} to {t_date.isoformat()})",
+                "data": {
+                    "metrics": [
+                        {"label": "Total Revenue", "value": f"Rs. {rev.total_revenue}"},
+                        {"label": "Room Revenue", "value": f"Rs. {rev.room_revenue}"},
+                        {"label": "Extra Charges", "value": f"Rs. {rev.charge_revenue}"},
+                        {"label": "Occupancy", "value": f"{occ.occupancy_percent}%"},
+                    ],
+                    "deep_link": "/reports",
+                },
+            }
+        )
+        return ToolExecResult(
+            tool_name="finance_gst_domain",
+            domain_label="Revenue & Occupancy Report",
+            cards=cards,
+            suggestions=["Show payment breakdown (Cash vs UPI)", "Show GST summary this month"],
+            json_text=_dump({"revenue": rev.model_dump(), "occupancy": occ.model_dump()}),
+        )
+
     # payment_summary
     summary = await payments.payment_summary(db, tenant, from_date=f_date, to_date=t_date)
     cards.append(
@@ -784,6 +842,30 @@ async def _exec_workforce(
             domain_label="Staff Leaves",
             json_text=_dump({"total": total, "leaves": [lv.model_dump() for lv in leaves[:20]]}),
         )
+    if args.action == "staff_directory":
+        staff_list, total = await staff.list_staff(db, tenant, limit=50, offset=0)
+        return ToolExecResult(
+            tool_name="workforce_domain",
+            domain_label="Staff Directory",
+            json_text=_dump(
+                {
+                    "total_staff": total,
+                    "staff": [
+                        {
+                            "full_name": s.full_name,
+                            "staff_code": s.staff_code,
+                            "role": s.role_code,
+                            "department": s.department,
+                            "status": s.status,
+                            "phone": s.phone,
+                            "shift_start": s.shift_start,
+                            "shift_end": s.shift_end,
+                        }
+                        for s in staff_list[:30]
+                    ],
+                }
+            ),
+        )
 
     on_d = _parse_date(args.on_date, anchor.hotel_today)
     today_att = await attendance.today_attendance(db, tenant, on_date=on_d)
@@ -836,6 +918,38 @@ async def _exec_config_audit(
                         }
                         for n in notif_out.items[:12]
                     ],
+                }
+            ),
+        )
+    if args.action == "audit_logs":
+        from app.models.platform import AuditLog
+
+        rows = list(
+            (
+                await db.execute(
+                    select(AuditLog)
+                    .where(AuditLog.hotel_id == hotel_id)
+                    .order_by(AuditLog.created_at.desc())
+                    .limit(25)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return ToolExecResult(
+            tool_name="config_audit_domain",
+            domain_label="Recent Audit Logs",
+            json_text=_dump(
+                {
+                    "logs": [
+                        {
+                            "action": r.action,
+                            "entity_type": r.entity_type,
+                            "created_at": r.created_at,
+                            "after": r.after,
+                        }
+                        for r in rows
+                    ]
                 }
             ),
         )
@@ -900,7 +1014,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "description": (
                         "Read current in-house guests (with live balance dues), "
                         "bookings by status/search query, today's arrivals, "
-                        "overdue checkouts, and missed arrivals."
+                        "overdue checkouts, missed arrivals, and guest directory lookup."
                     ),
                     "parameters": BookingsStayInput.model_json_schema(),
                 },
@@ -915,8 +1029,8 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "name": "finance_gst_domain",
                     "description": (
                         "Read exact checkout settlement quote for a booking or room, "
-                        "payment summaries (Cash/UPI/Card), billing history, "
-                        "tax invoices, GST summaries, and restaurant/food billing."
+                        "revenue & occupancy reports, payment summaries (Cash/UPI/Card), "
+                        "billing history, tax invoices, GST summaries, and restaurant/food billing."
                     ),
                     "parameters": FinanceGstInput.model_json_schema(),
                 },
@@ -948,7 +1062,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "name": "workforce_domain",
                     "description": (
                         "Read today's staff attendance, late/absent anomalies, "
-                        "and staff leave requests."
+                        "staff leave requests, and full staff directory/roles/shifts."
                     ),
                     "parameters": WorkforceInput.model_json_schema(),
                 },
@@ -964,7 +1078,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "description": (
                         "Read hotel overview, 30-day KPIs (ADR, RevPAR, occupancy), "
                         "check-in/out policies, grace fees, GST mode, subscription status, "
-                        "and recent hotel notifications."
+                        "recent hotel notifications, and recent audit activity logs."
                     ),
                     "parameters": ConfigAuditInput.model_json_schema(),
                 },

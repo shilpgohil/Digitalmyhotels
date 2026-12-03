@@ -53,7 +53,7 @@ def _build_system_prompt(
     ctx_block = json.dumps(page_context, ensure_ascii=True) if page_context else "none"
 
     return (
-        f"You are DigitalMyHotels Concierge AI, a precise, read-only operational assistant "
+        f"You are DigitalMyHotels DMH Intelligence, a precise operational assistant "
         f"for the Hotel Owner of '{hotel_name}' (plan access_mode='{access_mode}').\n\n"
         f"{anchor.to_prompt_block()}\n\n"
         "LANGUAGE POLICY (STRICT):\n"
@@ -126,24 +126,46 @@ async def stream_assistant_turn(
             if is_disconnected is not None and await is_disconnected():
                 return
 
-            res = await client.complete_with_tools(
-                messages=llm_messages,
-                tools=allowed_tools,
-            )
+            try:
+                res = await client.complete_with_tools(
+                    messages=llm_messages,
+                    tools=allowed_tools,
+                )
+            except AppError:
+                if _round > 0:
+                    # We already fetched live tool data in an earlier round; fall
+                    # back cleanly to stream_answer without tools so the owner gets
+                    # their answer instead of an upstream tool-round error.
+                    break
+                raise
             tokens_used += res.total_tokens
 
             if not res.tool_calls:
                 direct_answer = res.content
                 break
 
-            # Append assistant tool_call request turn
-            llm_messages.append(
-                {
-                    "role": "assistant",
-                    "content": res.content or "",
-                    "tool_calls": res.tool_calls,
-                }
-            )
+            # Sanitize tool_calls to strict OpenAI/Groq schema before Round 2
+            clean_tool_calls = []
+            for tc in res.tool_calls:
+                fn_obj = tc.get("function") or {}
+                clean_tool_calls.append(
+                    {
+                        "id": str(tc.get("id") or fn_obj.get("name") or "call_0"),
+                        "type": "function",
+                        "function": {
+                            "name": str(fn_obj.get("name") or ""),
+                            "arguments": str(fn_obj.get("arguments") or "{}"),
+                        },
+                    }
+                )
+
+            assistant_turn: dict[str, Any] = {
+                "role": "assistant",
+                "tool_calls": clean_tool_calls,
+            }
+            if res.content:
+                assistant_turn["content"] = res.content
+            llm_messages.append(assistant_turn)
 
             # Execute batched domain tool calls sequentially on the single AsyncSession
             # (safe for asyncpg + Neon 5-connection production pool)

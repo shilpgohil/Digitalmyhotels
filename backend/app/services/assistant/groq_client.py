@@ -52,7 +52,7 @@ class GroqClient:
         if not api_key:
             raise AppError(
                 "assistant_not_configured",
-                "Concierge AI is not configured on this server.",
+                "DMH Intelligence is not configured on this server.",
                 status_code=503,
             )
         return {
@@ -108,7 +108,7 @@ class GroqClient:
                 logger.warning("Groq HTTP %s on %s: %s", resp.status_code, model, resp.text[:300])
                 last_err = AppError(
                     "assistant_upstream_error",
-                    "Could not reach Concierge AI right now. Please try again.",
+                    "Could not reach DMH Intelligence right now. Please try again.",
                     status_code=502,
                 )
                 continue
@@ -128,7 +128,7 @@ class GroqClient:
             raise last_err
         raise AppError(
             "assistant_unavailable",
-            "Concierge AI is temporarily unavailable.",
+            "DMH Intelligence is temporarily unavailable.",
             status_code=503,
         )
 
@@ -202,6 +202,6 @@ class GroqClient:
 
         raise AppError(
             "assistant_unavailable",
-            "Concierge AI stream could not be established.",
+            "DMH Intelligence stream could not be established.",
             status_code=503,
         )
