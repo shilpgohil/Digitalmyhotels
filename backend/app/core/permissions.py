@@ -67,6 +67,9 @@ class Permission(StrEnum):
     STAFF_ATTENDANCE_CORRECT = "staff.attendance_correct"
     STAFF_LEAVES_DECIDE = "staff.leaves_decide"
 
+    # Assistant (Hotel Owner ONLY — partner read-only concierge)
+    ASSISTANT_USE = "assistant.use"
+
 
 class RoleCode(StrEnum):
     SUPER_ADMIN = "super_admin"
@@ -124,6 +127,7 @@ ROLE_PERMISSIONS: dict[RoleCode, frozenset[Permission]] = {
             Permission.STAFF_ATTENDANCE_RECORD,
             Permission.STAFF_ATTENDANCE_CORRECT,
             Permission.STAFF_LEAVES_DECIDE,
+            Permission.ASSISTANT_USE,
         }
     ),
     RoleCode.MANAGER: frozenset(

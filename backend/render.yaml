@@ -101,3 +101,9 @@ services:
       # ── Rate limiting ─────────────────────────────────────────────────────
       - key: RATE_LIMIT_LOGIN_PER_MINUTE
         value: "10"
+
+      # ── Concierge AI (Groq) ──────────────────────────────────────────────
+      - key: GROQ_API_KEY
+        sync: false             # Set Groq API key in Render dashboard Environment
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b

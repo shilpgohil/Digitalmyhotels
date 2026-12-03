@@ -26,6 +26,7 @@ import {
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
+import { ASSISTANT_SHEET_EVENT } from "@/lib/assistant/assistant-context";
 import { PERMISSIONS, type PermissionCode } from "@/lib/permissions";
 
 /**
@@ -104,6 +105,17 @@ export function PartnerMobileTabBar() {
   const pathname = usePathname();
   const { can, accessMode } = useAuth();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [assistantSheetOpen, setAssistantSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onSheetToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ open?: boolean }>).detail;
+      setAssistantSheetOpen(Boolean(detail?.open));
+    };
+    window.addEventListener(ASSISTANT_SHEET_EVENT, onSheetToggle);
+    return () => window.removeEventListener(ASSISTANT_SHEET_EVENT, onSheetToggle);
+  }, []);
 
   // Auto-hide bottom bar when a mobile soft keyboard opens so inputs stay uncluttered
   useEffect(() => {
@@ -164,15 +176,15 @@ export function PartnerMobileTabBar() {
   const items = attendanceOnly
     ? TAB_CANDIDATES.filter((item) => item.href === "/my-attendance")
     : TAB_CANDIDATES.filter(
-        (item) =>
-          (item.permission === null || can(item.permission)) &&
-          // Gate staff-attendance tabs by hotel access_mode — mirrors the
-          // sidebar filter so checkin_only/checkin_expense hotels never see
-          // My Attendance in the mobile bottom bar (screenshot 19/09/2026).
-          !(item.requiresFullAccess && accessMode !== "full"),
-      ).slice(0, MAX_TABS);
+      (item) =>
+        (item.permission === null || can(item.permission)) &&
+        // Gate staff-attendance tabs by hotel access_mode — mirrors the
+        // sidebar filter so checkin_only/checkin_expense hotels never see
+        // My Attendance in the mobile bottom bar (screenshot 19/09/2026).
+        !(item.requiresFullAccess && accessMode !== "full"),
+    ).slice(0, MAX_TABS);
 
-  if (keyboardOpen) return null;
+  if (keyboardOpen || assistantSheetOpen) return null;
 
   return (
     /* Frameless floating-pill slot — transparent wrapper reserves flex height so <main> ends cleanly above the pill with zero overlap and zero rectangular frame */

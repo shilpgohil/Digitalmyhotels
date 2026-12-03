@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    assistant,
     audit,
     auth,
     bookings,
@@ -46,3 +47,4 @@ api_router.include_router(audit.router)
 api_router.include_router(subscriptions.router)
 api_router.include_router(storage_health.router)
 api_router.include_router(super_admin.router)
+api_router.include_router(assistant.router)

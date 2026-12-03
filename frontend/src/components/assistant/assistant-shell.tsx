@@ -1,0 +1,429 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, History, Plus, Trash2, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { AssistantCards } from "@/components/assistant/assistant-cards";
+import { AssistantComposer } from "@/components/assistant/assistant-composer";
+import { FluidShaderBg } from "@/components/assistant/fluid-shader-bg";
+import { ReasoningTracePill } from "@/components/assistant/reasoning-trace";
+import { ShaderOrb } from "@/components/assistant/shader-orb";
+import { useAssistant } from "@/lib/assistant/use-assistant-stream";
+import { useAuth } from "@/lib/auth/auth-context";
+import { cn } from "@/lib/utils";
+
+const STARTER_PROMPTS = [
+  { key: "starterRooms", prompt: "Show available rooms tonight and cleaning queue" },
+  { key: "starterClosing", prompt: "Show today's daily closing, cash balance, and UPI collection" },
+  { key: "starterDues", prompt: "List current in-house guests with pending dues" },
+  { key: "starterArrivals", prompt: "Who is arriving today and any missed arrivals?" },
+] as const;
+
+function ConversationBody({
+  compact = false,
+  onNavigate,
+  onVoiceChange,
+}: {
+  readonly compact?: boolean;
+  readonly onNavigate?: () => void;
+  readonly onVoiceChange: (v: boolean) => void;
+}) {
+  const t = useTranslations("assistant");
+  const { user } = useAuth();
+  const {
+    messages,
+    isStreaming,
+    error,
+    clearError,
+    sendMessage,
+    stopStreaming,
+  } = useAssistant();
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length, isStreaming]);
+
+  const copyText = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // ignore clipboard error
+    }
+  };
+
+  const firstName = (user?.full_name ?? "Owner").split(/\s+/)[0];
+
+  return (
+    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+      <div
+        ref={scrollRef}
+        className={cn(
+          "flex-1 min-h-0 overflow-y-auto space-y-5",
+          compact ? "px-4 pt-2 pb-32" : "px-5 pt-5 pb-36",
+        )}
+      >
+        {messages.length === 0 ? (
+          <div className="pg-msg-rise space-y-5 pt-4">
+            <div className="flex items-center gap-3.5">
+              <ShaderOrb size={compact ? 44 : 52} active boost={false} className="shadow-lg" />
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-semibold uppercase tracking-widest text-[#B88628]">
+                  {t("ownerConcierge")}
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-medium leading-tight text-[#121211]">
+                  {t("greeting", { name: firstName })}
+                </h2>
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-[#4E4D48]">{t("readOnlyHint")}</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {STARTER_PROMPTS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => void sendMessage(item.prompt)}
+                  className="pg-press pg-liquid-card pg-sheen-card rounded-2xl p-3.5 text-left"
+                >
+                  <div className="text-xs font-semibold text-[#121211]">
+                    {t(`${item.key}Title`)}
+                  </div>
+                  <div className="mt-1 text-[11px] leading-snug text-[#4E4D48]">
+                    {t(`${item.key}Desc`)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((m) =>
+            m.role === "user" ? (
+              <div key={m.id} className="pg-msg-rise flex justify-end">
+                <div className="max-w-[84%] rounded-[20px] rounded-br-sm bg-[#121211]/90 px-4 py-2.5 text-[13.5px] leading-relaxed text-white shadow-md">
+                  {m.content}
+                </div>
+              </div>
+            ) : (
+              <div key={m.id} className="pg-msg-rise space-y-3">
+                {m.traces && m.traces.length > 0 && <ReasoningTracePill items={m.traces} />}
+
+                {(m.content || m.streaming) && (
+                  <div className="whitespace-pre-wrap text-[13.5px] leading-[1.65] text-[#121211]">
+                    {m.content}
+                    {m.streaming && <span className="pg-stream-caret" aria-hidden />}
+                  </div>
+                )}
+
+                {m.cards && m.cards.length > 0 && (
+                  <AssistantCards cards={m.cards} onNavigate={onNavigate} />
+                )}
+
+                {!m.streaming && m.content && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => void copyText(m.id, m.content)}
+                      className="pg-press inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] text-[#83817A] hover:bg-black/5 hover:text-[#121211]"
+                    >
+                      {copiedId === m.id ? (
+                        <Check className="size-3 text-[#12784B]" aria-hidden />
+                      ) : (
+                        <Copy className="size-3" aria-hidden />
+                      )}
+                      <span>{copiedId === m.id ? t("copied") : t("copy")}</span>
+                    </button>
+
+                    {m.suggestions && m.suggestions.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {m.suggestions.slice(0, 2).map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => void sendMessage(s)}
+                            className="pg-press rounded-full bg-white/75 border border-black/10 px-2.5 py-1 text-[10.5px] font-medium text-[#4E4D48] hover:text-[#121211]"
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ),
+          )
+        )}
+
+        {error && (
+          <div className="pg-msg-rise rounded-2xl border border-[#BE322A]/25 bg-[#FBE4E1]/90 px-3.5 py-2.5 text-xs text-[#BE322A] flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button type="button" onClick={clearError} className="font-semibold underline">
+              {t("dismiss")}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Floating Pearl Glass Composer over gradient fade */}
+      <div
+        className={cn(
+          "pointer-events-none absolute left-0 right-0 bottom-0 z-20 pt-8",
+          compact ? "px-3.5 pb-3.5" : "px-4 pb-4",
+        )}
+        style={{
+          background:
+            "linear-gradient(to top, rgba(255,255,255,0.92) 55%, rgba(255,255,255,0) 100%)",
+        }}
+      >
+        <div className="pointer-events-auto">
+          <AssistantComposer
+            compact={compact}
+            isStreaming={isStreaming}
+            onSend={(txt) => void sendMessage(txt)}
+            onStop={stopStreaming}
+            onVoiceChange={onVoiceChange}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ThreadHistoryDrawer({
+  onClose,
+}: {
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations("assistant");
+  const { threads, activeThreadId, selectThread, deleteThread, startNewThread } = useAssistant();
+
+  return (
+    <div className="pg-msg-rise absolute inset-x-3 top-16 z-30 rounded-2xl pg-liquid-composer p-2.5 max-h-[65%] flex flex-col">
+      <div className="flex items-center justify-between px-2 pb-2 border-b border-black/[0.06]">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4E4D48]">
+          {t("recentThreads")}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            startNewThread();
+            onClose();
+          }}
+          className="pg-press inline-flex items-center gap-1 rounded-full bg-[#121211] px-2.5 py-1 text-[10.5px] font-semibold text-white"
+        >
+          <Plus className="size-3" aria-hidden />
+          <span>{t("newChat")}</span>
+        </button>
+      </div>
+      <div className="mt-1.5 flex-1 overflow-y-auto space-y-1">
+        {threads.length === 0 ? (
+          <p className="px-2 py-4 text-center text-xs text-[#83817A]">{t("noThreads")}</p>
+        ) : (
+          threads.map((th) => (
+            <div
+              key={th.id}
+              className={cn(
+                "flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs transition-colors",
+                th.id === activeThreadId
+                  ? "bg-[#B88628]/15 font-semibold text-[#121211]"
+                  : "hover:bg-black/[0.04] text-[#4E4D48]",
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  void selectThread(th.id);
+                  onClose();
+                }}
+                className="flex-1 truncate text-left"
+              >
+                {th.title}
+              </button>
+              <button
+                type="button"
+                aria-label={t("deleteThread")}
+                onClick={() => void deleteThread(th.id)}
+                className="pg-press shrink-0 rounded-full p-1 text-[#83817A] hover:bg-[#BE322A]/10 hover:text-[#BE322A]"
+              >
+                <Trash2 className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AssistantShell() {
+  const t = useTranslations("assistant");
+  const {
+    enabled,
+    isOpen,
+    mobileSnap,
+    setOpen,
+    setMobileSnap,
+    startNewThread,
+    isStreaming,
+  } = useAssistant();
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [voiceActive, setVoiceActive] = useState(false);
+
+  if (!enabled) return null;
+
+  const boostShader = isStreaming || voiceActive;
+
+  return (
+    <>
+      {/* ── Desktop Floating Pearl Glass Sidecar (>= 1024px) ─────────────── */}
+      {isOpen && (
+        <aside
+          aria-label={t("title")}
+          className="pg-spring pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[440px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px]"
+        >
+          <FluidShaderBg active={isOpen} boost={boostShader} />
+
+          <header className="relative z-10 flex items-center justify-between gap-2 border-b border-black/[0.07] bg-white/15 px-4 py-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShaderOrb size={34} active={isOpen} boost={boostShader} className="shadow-sm" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#121211]">
+                  <span>{t("title")}</span>
+                  <span className="rounded-full bg-[#B88628]/15 px-2 py-0.5 text-[10px] font-medium text-[#8F7118]">
+                    {t("readOnlyBadge")}
+                  </span>
+                </div>
+                <div className="truncate text-[11px] text-[#4E4D48]">{t("subtitle")}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((v) => !v)}
+                aria-label={t("recentThreads")}
+                title={t("recentThreads")}
+                className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+              >
+                <History className="size-3.5" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoryOpen(false);
+                  startNewThread();
+                }}
+                aria-label={t("newChat")}
+                title={t("newChat")}
+                className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+              >
+                <Plus className="size-3.5" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t("close")}
+                title={t("close")}
+                className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          </header>
+
+          {historyOpen && <ThreadHistoryDrawer onClose={() => setHistoryOpen(false)} />}
+
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+            <ConversationBody
+              onVoiceChange={setVoiceActive}
+              onNavigate={() => setOpen(false)}
+            />
+          </div>
+        </aside>
+      )}
+
+      {/* ── Mobile Tri-State Pearl Glass Bottom Sheet (< 1024px) ─────────── */}
+      {isOpen && (
+        <div className="lg:hidden fixed inset-0 z-40">
+          <div
+            onClick={() => setMobileSnap("closed")}
+            className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
+            aria-hidden
+          />
+          <section
+            aria-label={t("title")}
+            className="pg-spring pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px]"
+            style={{
+              height: mobileSnap === "full" ? "92dvh" : "68dvh",
+            }}
+          >
+            <FluidShaderBg active={isOpen} boost={boostShader} />
+
+            {/* Grab Pill + Header */}
+            <div className="relative z-10 shrink-0 px-4 pt-2.5 pb-2 border-b border-black/[0.06]">
+              <button
+                type="button"
+                aria-label={t("resizeSheet")}
+                onClick={() => setMobileSnap(mobileSnap === "half" ? "full" : "half")}
+                className="mx-auto mb-2 block h-1 w-10 rounded-full bg-black/15"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShaderOrb size={26} active={isOpen} boost={boostShader} />
+                  <span className="truncate text-xs font-semibold text-[#121211]">
+                    {t("title")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen((v) => !v)}
+                    aria-label={t("recentThreads")}
+                    className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+                  >
+                    <History className="size-3.5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryOpen(false);
+                      startNewThread();
+                    }}
+                    aria-label={t("newChat")}
+                    className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSnap("closed")}
+                    aria-label={t("close")}
+                    className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {historyOpen && <ThreadHistoryDrawer onClose={() => setHistoryOpen(false)} />}
+
+            <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+              <ConversationBody
+                compact
+                onVoiceChange={setVoiceActive}
+                onNavigate={() => setMobileSnap("closed")}
+              />
+            </div>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

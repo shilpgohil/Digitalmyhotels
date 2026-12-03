@@ -1,0 +1,300 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch, refreshAccessToken } from "@/lib/api/client";
+import { getAccessToken } from "@/lib/auth/session";
+import type {
+  AssistantCard,
+  AssistantThreadDetailOut,
+  AssistantThreadOut,
+  AssistantTraceStep,
+  AssistantUiMessage,
+} from "@/lib/assistant/types";
+
+interface ThreadListOut {
+  items: AssistantThreadOut[];
+  total: number;
+}
+
+export function useAssistantStream(hotelId: string | null, enabled: boolean) {
+  const qc = useQueryClient();
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<AssistantUiMessage[]>([]);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const threadsQuery = useQuery({
+    queryKey: ["assistant-threads", hotelId],
+    queryFn: () =>
+      apiFetch<ThreadListOut>("/api/v1/assistant/threads?limit=30&offset=0", {
+        hotelId: hotelId ?? undefined,
+      }),
+    enabled: enabled && !!hotelId,
+    staleTime: 30_000,
+  });
+
+  // Reset local thread state if hotel switches
+  useEffect(() => {
+    abortRef.current?.abort();
+    setThreadId(null);
+    setMessages([]);
+    setIsStreaming(false);
+    setError(null);
+  }, [hotelId]);
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsStreaming(false);
+    setMessages((prev) =>
+      prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+    );
+  }, []);
+
+  const startNewChat = useCallback(() => {
+    stop();
+    setThreadId(null);
+    setMessages([]);
+    setError(null);
+  }, [stop]);
+
+  const loadThread = useCallback(
+    async (id: string) => {
+      stop();
+      setError(null);
+      try {
+        const detail = await apiFetch<AssistantThreadDetailOut>(
+          `/api/v1/assistant/threads/${id}`,
+          { hotelId: hotelId ?? undefined },
+        );
+        setThreadId(detail.thread.id);
+        setMessages(
+          detail.messages.map((m) => ({
+            id: m.id,
+            role: m.role,
+            content: m.content,
+            cards: m.cards_json ?? [],
+            traces: m.trace_json ?? [],
+            suggestions: m.suggestions_json ?? [],
+          })),
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load conversation");
+      }
+    },
+    [hotelId, stop],
+  );
+
+  const deleteThread = useCallback(
+    async (id: string) => {
+      await apiFetch(`/api/v1/assistant/threads/${id}`, {
+        method: "DELETE",
+        hotelId: hotelId ?? undefined,
+      });
+      if (threadId === id) {
+        startNewChat();
+      }
+      qc.invalidateQueries({ queryKey: ["assistant-threads", hotelId] });
+    },
+    [hotelId, qc, startNewChat, threadId],
+  );
+
+  const sendMessage = useCallback(
+    async (text: string, route?: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || isStreaming || !hotelId) return;
+
+      setError(null);
+      const userMsgId = `u_${Date.now()}`;
+      const botMsgId = `a_${Date.now()}`;
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: userMsgId,
+          role: "user",
+          content: trimmed,
+          cards: [],
+          traces: [],
+          suggestions: [],
+        },
+        {
+          id: botMsgId,
+          role: "assistant",
+          content: "",
+          cards: [],
+          traces: [],
+          suggestions: [],
+          streaming: true,
+        },
+      ]);
+      setIsStreaming(true);
+
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+
+      const doFetch = async (token: string | null) => {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        if (hotelId) headers["X-Hotel-Id"] = hotelId;
+        return fetch("/api/v1/assistant/stream", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            thread_id: threadId,
+            message: trimmed,
+            page_context: route ? { route } : undefined,
+          }),
+          signal: ctrl.signal,
+        });
+      };
+
+      try {
+        let token = getAccessToken();
+        let res = await doFetch(token);
+        if (res.status === 401) {
+          const refreshed = await refreshAccessToken();
+          if (refreshed) {
+            token = getAccessToken();
+            res = await doFetch(token);
+          }
+        }
+
+        if (!res.ok || !res.body) {
+          let errMsg = `Request failed (${res.status})`;
+          try {
+            const j = await res.json();
+            errMsg = j?.error?.message ?? errMsg;
+          } catch {
+            /* ignore */
+          }
+          throw new Error(errMsg);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        const handleEvent = (evName: string, rawData: string) => {
+          let data: Record<string, unknown>;
+          try {
+            data = JSON.parse(rawData) as Record<string, unknown>;
+          } catch {
+            return;
+          }
+
+          if (evName === "meta" && typeof data.thread_id === "string") {
+            setThreadId(data.thread_id);
+          } else if (evName === "trace") {
+            const step = data as unknown as AssistantTraceStep;
+            setMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== botMsgId) return m;
+                const idx = m.traces.findIndex((t) => t.agent === step.agent);
+                const nextTraces = [...m.traces];
+                if (idx >= 0) nextTraces[idx] = step;
+                else nextTraces.push(step);
+                return { ...m, traces: nextTraces };
+              }),
+            );
+          } else if (evName === "card") {
+            const card = data as unknown as AssistantCard;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === botMsgId ? { ...m, cards: [...m.cards, card] } : m,
+              ),
+            );
+          } else if (evName === "delta" && typeof data.text === "string") {
+            const chunk = data.text;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === botMsgId ? { ...m, content: m.content + chunk } : m,
+              ),
+            );
+          } else if (evName === "suggestions" && Array.isArray(data.items)) {
+            const items = data.items.filter(
+              (x): x is string => typeof x === "string",
+            );
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === botMsgId ? { ...m, suggestions: items } : m,
+              ),
+            );
+          } else if (evName === "error" && typeof data.message === "string") {
+            setError(data.message);
+          } else if (evName === "done") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === botMsgId ? { ...m, streaming: false } : m,
+              ),
+            );
+            qc.invalidateQueries({ queryKey: ["assistant-threads", hotelId] });
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop() ?? "";
+          for (const block of blocks) {
+            let evName = "message";
+            let rawData = "";
+            for (const line of block.split("\n")) {
+              if (line.startsWith("event:")) evName = line.slice(6).trim();
+              else if (line.startsWith("data:")) rawData = line.slice(5).trim();
+            }
+            if (rawData) handleEvent(evName, rawData);
+          }
+        }
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") {
+          setError(err instanceof Error ? err.message : "Assistant connection error");
+        }
+      } finally {
+        abortRef.current = null;
+        setIsStreaming(false);
+        setMessages((prev) =>
+          prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+        );
+      }
+    },
+    [hotelId, isStreaming, qc, threadId],
+  );
+
+  return {
+    threadId,
+    messages,
+    isStreaming,
+    error,
+    clearError,
+    threads: threadsQuery.data?.items ?? [],
+    threadsLoading: threadsQuery.isLoading,
+    sendMessage,
+    stop,
+    startNewChat,
+    loadThread,
+    deleteThread,
+  };
+}
+
+export {
+  AssistantProvider,
+  useAssistant,
+  ASSISTANT_SHEET_EVENT,
+  type AssistantMobileSnap,
+} from "@/lib/assistant/assistant-context";
+
+export type {
+  AssistantCard as AssistantCardItem,
+  AssistantTraceStep as AssistantTraceItem,
+} from "@/lib/assistant/types";

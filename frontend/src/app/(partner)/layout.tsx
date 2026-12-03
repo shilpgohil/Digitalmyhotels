@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { IdleLogout } from "@/components/auth/idle-logout";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { HotelKeyed } from "@/components/layout/hotel-keyed";
@@ -6,11 +7,15 @@ import { PartnerMobileTabBar } from "@/components/layout/partner-mobile-tab-bar"
 import { HotelSuspendedOverlay, SubscriptionGate } from "@/components/subscription/subscription-gate";
 import { ImageEditorProvider } from "@/components/media/image-editor";
 import { PageTransition } from "@/components/ui/page-transition";
+import { AssistantShell } from "@/components/assistant/assistant-shell";
+import { AssistantProvider } from "@/lib/assistant/use-assistant-stream";
 
 export default function PartnerLayout({ children }: { readonly children: React.ReactNode }) {
   return (
     <RequireAuth>
-      <ImageEditorProvider>
+      <Suspense fallback={null}>
+        <AssistantProvider>
+          <ImageEditorProvider>
         {/*
          * SKIP TO CONTENT — keyboard / screen-reader accessibility.
          * Hidden by default; becomes visible on :focus-within so Tab-key
@@ -43,7 +48,10 @@ export default function PartnerLayout({ children }: { readonly children: React.R
               <SubscriptionGate>
                 <PageTransition id="main-content" className="flex min-w-0 flex-1 min-h-0 flex-col overflow-hidden">
                   {/* Remount pages on hotel switch to reset cross-hotel form state */}
-                  <HotelKeyed>{children}</HotelKeyed>
+                  <HotelKeyed>
+                    {children}
+                    <AssistantShell />
+                  </HotelKeyed>
                 </PageTransition>
               </SubscriptionGate>
             </div>
@@ -53,6 +61,8 @@ export default function PartnerLayout({ children }: { readonly children: React.R
           </div>
         </div>
       </ImageEditorProvider>
+        </AssistantProvider>
+      </Suspense>
     </RequireAuth>
   );
 }

@@ -676,6 +676,126 @@
     0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
     40%            { transform: scale(1.0); opacity: 1;   }
   }
+
+  /* ── Pearl Glass V3 Concierge Tokens & Motion ─────────────────────────── */
+  .pg-liquid-glass {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(32px) saturate(190%);
+    backdrop-filter: blur(32px) saturate(190%);
+    border: 1px solid rgba(20, 20, 19, 0.08);
+    box-shadow:
+      0 34px 90px -18px rgba(18, 22, 34, 0.24),
+      0 14px 36px -10px rgba(184, 134, 40, 0.12),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  }
+
+  .pg-liquid-card {
+    background: rgba(255, 255, 255, 0.62);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(20, 20, 19, 0.075);
+    box-shadow:
+      0 10px 28px -8px rgba(18, 20, 24, 0.09),
+      0 2px 6px rgba(18, 20, 24, 0.04),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    position: relative;
+    overflow: hidden;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pg-sheen-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        260px circle at var(--mx, 50%) var(--my, 0%),
+        rgba(255, 255, 255, 0.78),
+        transparent 70%
+      );
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+    .pg-sheen-card:hover::before {
+      opacity: 1;
+    }
+  }
+
+  .pg-liquid-composer {
+    background: rgba(255, 255, 255, 0.84);
+    -webkit-backdrop-filter: blur(28px) saturate(200%);
+    backdrop-filter: blur(28px) saturate(200%);
+    border: 1px solid rgba(20, 20, 19, 0.09);
+    box-shadow:
+      0 20px 50px -12px rgba(18, 20, 24, 0.18),
+      0 4px 12px rgba(18, 20, 24, 0.06),
+      inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  }
+
+  .pg-glass-grain {
+    background-image: radial-gradient(rgba(128, 128, 128, 0.055) 1px, transparent 0);
+    background-size: 14px 14px;
+  }
+
+  /* Override global 42px white-box input rule cleanly inside floating Pearl Glass capsule */
+  .pg-composer-input {
+    min-height: 24px !important;
+    background-color: transparent !important;
+    border-radius: 0 !important;
+  }
+
+  .pg-spring {
+    transition:
+      transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 240ms ease,
+      width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms ease;
+  }
+
+  .pg-press {
+    transition:
+      transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 180ms ease,
+      background-color 160ms ease,
+      opacity 150ms ease;
+  }
+  .pg-press:active {
+    transform: scale(0.96);
+  }
+
+  @keyframes pgMsgRise {
+    from { opacity: 0; transform: translateY(12px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .pg-msg-rise {
+    animation: pgMsgRise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes pgWaveDance {
+    0%, 100% { transform: scaleY(0.28); }
+    50%      { transform: scaleY(1); }
+  }
+  .pg-wave-bar {
+    animation: pgWaveDance 0.9s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  @keyframes pgCaretBlink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.25; }
+  }
+  .pg-stream-caret {
+    display: inline-block;
+    width: 6px;
+    height: 14px;
+    border-radius: 3px;
+    margin-left: 3px;
+    vertical-align: -2px;
+    background: #b88628;
+    animation: pgCaretBlink 0.75s ease-in-out infinite;
+  }
 }
 
 /*

@@ -25,6 +25,7 @@ import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { NotificationsBell } from "@/components/layout/notifications-bell";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { useProductTour } from "@/components/tour/product-tour";
+import { AssistantHeaderTrigger } from "@/components/assistant/assistant-trigger";
 
 function initials(name: string | undefined): string {
   if (!name) return "?";
@@ -223,6 +224,7 @@ export function PartnerHeader({
           <GlobalSearch variant="mobile" />
         </div>
         <HotelSwitcher className="hidden lg:flex" />
+        <AssistantHeaderTrigger />
         <button
           type="button"
           onClick={startTourInPlace}

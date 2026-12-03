@@ -86,3 +86,28 @@ def record_failed_login(identifier: str) -> None:
 def clear_failed_logins(identifier: str) -> None:
     """Successful login resets the counter."""
     _failed.pop(identifier.lower(), None)
+
+
+_assistant_hits: dict[str, deque[float]] = defaultdict(deque)
+
+
+def check_assistant_rate(key: str) -> None:
+    """Burst rate-limiter per user for assistant SSE requests (unlimited daily)."""
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
+    settings = get_settings()
+    if settings.app_env == "test":
+        return
+    limit = settings.rate_limit_assistant_per_minute
+    now = time.monotonic()
+    window = 60.0
+    bucket = _assistant_hits[key]
+    while bucket and now - bucket[0] > window:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise AppError(
+            "rate_limited",
+            "Too many assistant requests in one minute. Please wait a moment.",
+            status_code=429,
+        )
+    bucket.append(now)

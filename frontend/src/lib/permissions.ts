@@ -55,6 +55,9 @@ export const PERMISSIONS = {
   staffAttendanceRecord: "staff.attendance_record",
   staffAttendanceCorrect: "staff.attendance_correct",
   staffLeavesDecide: "staff.leaves_decide",
+
+  // Assistant (Hotel Owner ONLY)
+  assistantUse: "assistant.use",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

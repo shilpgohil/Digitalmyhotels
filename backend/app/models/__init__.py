@@ -1,4 +1,5 @@
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.assistant import AssistantMessage, AssistantThread
 from app.models.audit import AuditLog
 from app.models.booking import Booking, BookingRoom, CheckIn, CheckOut, RoomTransfer
 from app.models.expense import (
@@ -68,6 +69,8 @@ __all__ = [
     "Notification",
     "PlatformConfig",
     "AuditLog",
+    "AssistantThread",
+    "AssistantMessage",
     "StaffProfile",
     "AttendanceRecord",
     "StaffLeave",
