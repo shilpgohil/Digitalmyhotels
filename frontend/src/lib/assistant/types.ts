@@ -1,5 +1,6 @@
 export interface AssistantTraceStep {
   agent: string;
+  step?: string;
   label: string;
   status: "running" | "done" | "error";
   ms?: number;

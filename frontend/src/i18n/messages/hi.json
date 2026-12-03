@@ -2312,12 +2312,11 @@
     "actualCheckoutTime": "वास्तविक चेक-आउट समय"
   },
   "assistant": {
-    "title": "ओनर कंसीयर्ज AI",
-    "subtitle": "लाइव होटल टेलीमेट्री · केवल पढ़ने योग्य",
-    "readOnlyBadge": "केवल पठनीय",
-    "ownerConcierge": "होटल ओनर कंसीयर्ज",
+    "title": "DMH इंटेलिजेंस",
+    "subtitle": "होटल संचालन सहायक",
+    "ownerConcierge": "DigitalMyHotels AI",
     "greeting": "नमस्ते, {name}",
-    "readOnlyHint": "कमरे, मेहमान, राजस्व, खर्च या दैनिक क्लोज़िंग के बारे में अंग्रेज़ी, हिंदी या हिंग्लिश में पूछें। उत्तर केवल अंग्रेज़ी में मिलेंगे।",
+    "readOnlyHint": "कमरे, मेहमान, राजस्व, खर्च या दैनिक क्लोज़िंग के बारे में अंग्रेज़ी, हिंदी या हिंग्लिश में पूछें। उत्तर अंग्रेज़ी में मिलेंगे।",
     "starterRoomsTitle": "कमरे और सफाई स्थिति",
     "starterRoomsDesc": "आज रात उपलब्ध कमरे और हाउसकीपिंग कतार",
     "starterClosingTitle": "आज की दैनिक क्लोज़िंग",
@@ -2353,7 +2352,7 @@
     "deleteThread": "बातचीत हटाएं",
     "close": "बंद करें",
     "resizeSheet": "पैनल का आकार बदलें",
-    "triggerLabel": "कंसीयर्ज AI",
-    "triggerShort": "पूछें"
+    "triggerLabel": "DMH AI",
+    "triggerShort": "AI"
   }
 }

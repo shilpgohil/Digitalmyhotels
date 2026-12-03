@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -156,6 +157,7 @@ async def stream_assistant_turn(
                 yield _sse_frame(
                     "trace",
                     {
+                        "agent": fn_name,
                         "step": fn_name,
                         "label": (
                             f"Querying {fn_name.replace('_domain', '').replace('_', ' & ')}..."
@@ -168,6 +170,7 @@ async def stream_assistant_turn(
                 elapsed_ms = int((time.perf_counter() - t0) * 1000)
 
                 trace_item = {
+                    "agent": fn_name,
                     "step": fn_name,
                     "label": exec_res.domain_label,
                     "status": "done",
@@ -203,6 +206,7 @@ async def stream_assistant_turn(
                 piece = word if idx == len(words) - 1 else f"{word} "
                 full_answer_parts.append(piece)
                 yield _sse_frame("delta", {"text": piece})
+                await asyncio.sleep(0.015)
         else:
             async for delta, stream_tokens in client.stream_answer(
                 messages=llm_messages,

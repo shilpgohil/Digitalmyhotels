@@ -5,9 +5,10 @@ import { Check, Copy, History, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AssistantCards } from "@/components/assistant/assistant-cards";
 import { AssistantComposer } from "@/components/assistant/assistant-composer";
+import { AssistantMarkdown } from "@/components/assistant/assistant-markdown";
+import { DmhAiMark } from "@/components/assistant/dmh-ai-mark";
 import { FluidShaderBg } from "@/components/assistant/fluid-shader-bg";
 import { ReasoningTracePill } from "@/components/assistant/reasoning-trace";
-import { ShaderOrb } from "@/components/assistant/shader-orb";
 import { useAssistant } from "@/lib/assistant/use-assistant-stream";
 import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,7 @@ function ConversationBody({
         {messages.length === 0 ? (
           <div className="pg-msg-rise space-y-5 pt-4">
             <div className="flex items-center gap-3.5">
-              <ShaderOrb size={compact ? 44 : 52} active boost={false} className="shadow-lg" />
+              <DmhAiMark size={compact ? 44 : 52} active boost={false} className="shadow-lg" />
               <div className="min-w-0">
                 <div className="text-[10.5px] font-semibold uppercase tracking-widest text-[#B88628]">
                   {t("ownerConcierge")}
@@ -113,10 +114,10 @@ function ConversationBody({
                 {m.traces && m.traces.length > 0 && <ReasoningTracePill items={m.traces} />}
 
                 {(m.content || m.streaming) && (
-                  <div className="whitespace-pre-wrap text-[13.5px] leading-[1.65] text-[#121211]">
-                    {m.content}
-                    {m.streaming && <span className="pg-stream-caret" aria-hidden />}
-                  </div>
+                  <AssistantMarkdown
+                    content={m.content}
+                    streaming={Boolean(m.streaming)}
+                  />
                 )}
 
                 {m.cards && m.cards.length > 0 && (
@@ -278,152 +279,164 @@ export function AssistantShell() {
   if (!enabled) return null;
 
   const boostShader = isStreaming || voiceActive;
+  const mobileOpen = mobileSnap !== "closed";
 
   return (
     <>
       {/* ── Desktop Floating Pearl Glass Sidecar (>= 1024px) ─────────────── */}
-      {isOpen && (
-        <aside
-          aria-label={t("title")}
-          className="pg-spring pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[440px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px]"
-        >
-          <FluidShaderBg active={isOpen} boost={boostShader} />
+      <aside
+        aria-label={t("title")}
+        aria-hidden={!isOpen}
+        className={cn(
+          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[460px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          isOpen
+            ? "pointer-events-auto translate-x-0 scale-100 opacity-100"
+            : "pointer-events-none translate-x-8 scale-[0.98] opacity-0",
+        )}
+      >
+        <FluidShaderBg active={isOpen} boost={boostShader} />
 
-          <header className="relative z-10 flex items-center justify-between gap-2 border-b border-black/[0.07] bg-white/15 px-4 py-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <ShaderOrb size={34} active={isOpen} boost={boostShader} className="shadow-sm" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#121211]">
-                  <span>{t("title")}</span>
-                  <span className="rounded-full bg-[#B88628]/15 px-2 py-0.5 text-[10px] font-medium text-[#8F7118]">
-                    {t("readOnlyBadge")}
-                  </span>
-                </div>
-                <div className="truncate text-[11px] text-[#4E4D48]">{t("subtitle")}</div>
+        <header className="relative z-10 flex items-center justify-between gap-2 border-b border-black/[0.07] bg-white/15 px-4 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <DmhAiMark size={34} active={isOpen} boost={boostShader} className="shadow-sm" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#121211]">
+                <span className="truncate">{t("title")}</span>
+              </div>
+              <div className="truncate text-[11px] text-[#4E4D48]">{t("subtitle")}</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((v) => !v)}
+              aria-label={t("recentThreads")}
+              title={t("recentThreads")}
+              className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+            >
+              <History className="size-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryOpen(false);
+                startNewThread();
+              }}
+              aria-label={t("newChat")}
+              title={t("newChat")}
+              className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+            >
+              <Plus className="size-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={t("close")}
+              title={t("close")}
+              className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </div>
+        </header>
+
+        {historyOpen && <ThreadHistoryDrawer onClose={() => setHistoryOpen(false)} />}
+
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+          <ConversationBody
+            onVoiceChange={setVoiceActive}
+            onNavigate={() => setOpen(false)}
+          />
+        </div>
+      </aside>
+
+      {/* ── Mobile Tri-State Pearl Glass Bottom Sheet (< 1024px) ─────────── */}
+      <div
+        aria-hidden={!mobileOpen}
+        className={cn(
+          "lg:hidden fixed inset-0 z-40 transition-opacity duration-300",
+          mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+        )}
+      >
+        <div
+          onClick={() => setMobileSnap("closed")}
+          className={cn(
+            "absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300",
+            mobileOpen ? "opacity-100" : "opacity-0",
+          )}
+          aria-hidden
+        />
+        <section
+          aria-label={t("title")}
+          className={cn(
+            "pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            mobileOpen ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
+          )}
+          style={{
+            height: mobileSnap === "full" ? "92dvh" : "68dvh",
+          }}
+        >
+          <FluidShaderBg active={mobileOpen} boost={boostShader} />
+
+          {/* Grab Pill + Header */}
+          <div className="relative z-10 shrink-0 px-4 pt-2.5 pb-2 border-b border-black/[0.06]">
+            <button
+              type="button"
+              aria-label={t("resizeSheet")}
+              onClick={() => setMobileSnap(mobileSnap === "half" ? "full" : "half")}
+              className="mx-auto mb-2 block h-1 w-10 rounded-full bg-black/15"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <DmhAiMark size={26} active={mobileOpen} boost={boostShader} />
+                <span className="truncate text-xs font-semibold text-[#121211]">
+                  {t("title")}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen((v) => !v)}
+                  aria-label={t("recentThreads")}
+                  className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+                >
+                  <History className="size-3.5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryOpen(false);
+                    startNewThread();
+                  }}
+                  aria-label={t("newChat")}
+                  className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSnap("closed")}
+                  aria-label={t("close")}
+                  className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
               </div>
             </div>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setHistoryOpen((v) => !v)}
-                aria-label={t("recentThreads")}
-                title={t("recentThreads")}
-                className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
-              >
-                <History className="size-3.5" aria-hidden />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setHistoryOpen(false);
-                  startNewThread();
-                }}
-                aria-label={t("newChat")}
-                title={t("newChat")}
-                className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
-              >
-                <Plus className="size-3.5" aria-hidden />
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label={t("close")}
-                title={t("close")}
-                className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
-              >
-                <X className="size-3.5" aria-hidden />
-              </button>
-            </div>
-          </header>
+          </div>
 
           {historyOpen && <ThreadHistoryDrawer onClose={() => setHistoryOpen(false)} />}
 
           <div className="relative z-10 flex-1 min-h-0 flex flex-col">
             <ConversationBody
+              compact
               onVoiceChange={setVoiceActive}
-              onNavigate={() => setOpen(false)}
+              onNavigate={() => setMobileSnap("closed")}
             />
           </div>
-        </aside>
-      )}
-
-      {/* ── Mobile Tri-State Pearl Glass Bottom Sheet (< 1024px) ─────────── */}
-      {isOpen && (
-        <div className="lg:hidden fixed inset-0 z-40">
-          <div
-            onClick={() => setMobileSnap("closed")}
-            className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
-            aria-hidden
-          />
-          <section
-            aria-label={t("title")}
-            className="pg-spring pg-liquid-glass pg-glass-grain absolute left-0 right-0 bottom-0 flex flex-col overflow-hidden rounded-t-[30px]"
-            style={{
-              height: mobileSnap === "full" ? "92dvh" : "68dvh",
-            }}
-          >
-            <FluidShaderBg active={isOpen} boost={boostShader} />
-
-            {/* Grab Pill + Header */}
-            <div className="relative z-10 shrink-0 px-4 pt-2.5 pb-2 border-b border-black/[0.06]">
-              <button
-                type="button"
-                aria-label={t("resizeSheet")}
-                onClick={() => setMobileSnap(mobileSnap === "half" ? "full" : "half")}
-                className="mx-auto mb-2 block h-1 w-10 rounded-full bg-black/15"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <ShaderOrb size={26} active={isOpen} boost={boostShader} />
-                  <span className="truncate text-xs font-semibold text-[#121211]">
-                    {t("title")}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setHistoryOpen((v) => !v)}
-                    aria-label={t("recentThreads")}
-                    className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
-                  >
-                    <History className="size-3.5" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHistoryOpen(false);
-                      startNewThread();
-                    }}
-                    aria-label={t("newChat")}
-                    className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
-                  >
-                    <Plus className="size-3.5" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMobileSnap("closed")}
-                    aria-label={t("close")}
-                    className="pg-press pg-liquid-card flex size-8 items-center justify-center rounded-full text-[#4E4D48]"
-                  >
-                    <X className="size-3.5" aria-hidden />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {historyOpen && <ThreadHistoryDrawer onClose={() => setHistoryOpen(false)} />}
-
-            <div className="relative z-10 flex-1 min-h-0 flex flex-col">
-              <ConversationBody
-                compact
-                onVoiceChange={setVoiceActive}
-                onNavigate={() => setMobileSnap("closed")}
-              />
-            </div>
-          </section>
-        </div>
-      )}
+        </section>
+      </div>
     </>
   );
 }

@@ -2312,12 +2312,11 @@
     "actualCheckoutTime": "Actual Checkout Time"
   },
   "assistant": {
-    "title": "Owner Concierge AI",
-    "subtitle": "Live hotel telemetry · Read-only",
-    "readOnlyBadge": "Read-Only",
-    "ownerConcierge": "Hotel Owner Concierge",
+    "title": "DMH Intelligence",
+    "subtitle": "Hotel operations assistant",
+    "ownerConcierge": "DigitalMyHotels AI",
     "greeting": "Good to see you, {name}",
-    "readOnlyHint": "Ask anything in English, Hindi, or Hinglish about rooms, guests, revenue, expenses, or daily closing. Answers stay strictly in English.",
+    "readOnlyHint": "Ask anything in English, Hindi, or Hinglish about rooms, guests, revenue, expenses, or daily closing. Answers are delivered in English.",
     "starterRoomsTitle": "Room availability & cleaning",
     "starterRoomsDesc": "Available rooms tonight and housekeeping queue",
     "starterClosingTitle": "Today's daily closing",
@@ -2353,7 +2352,7 @@
     "deleteThread": "Delete conversation",
     "close": "Close",
     "resizeSheet": "Resize panel",
-    "triggerLabel": "Concierge AI",
-    "triggerShort": "Ask"
+    "triggerLabel": "DMH AI",
+    "triggerShort": "AI"
   }
 }

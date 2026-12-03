@@ -24,6 +24,20 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const pendingQueueRef = useRef<{
+    botMsgId: string;
+    text: string;
+    doneReceived: boolean;
+  } | null>(null);
+  const dripTimerRef = useRef<number | null>(null);
+
+  const stopDripTimer = useCallback(() => {
+    if (dripTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearInterval(dripTimerRef.current);
+    }
+    dripTimerRef.current = null;
+    pendingQueueRef.current = null;
+  }, []);
 
   const threadsQuery = useQuery({
     queryKey: ["assistant-threads", hotelId],
@@ -38,11 +52,12 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
   // Reset local thread state if hotel switches
   useEffect(() => {
     abortRef.current?.abort();
+    stopDripTimer();
     setThreadId(null);
     setMessages([]);
     setIsStreaming(false);
     setError(null);
-  }, [hotelId]);
+  }, [hotelId, stopDripTimer]);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -51,11 +66,12 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
   const stop = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    stopDripTimer();
     setIsStreaming(false);
     setMessages((prev) =>
       prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
     );
-  }, []);
+  }, [stopDripTimer]);
 
   const startNewChat = useCallback(() => {
     stop();
@@ -182,6 +198,44 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
         const reader = res.body.getReader();
         const decoder = new TextDecoder("utf-8");
         let buffer = "";
+        pendingQueueRef.current = { botMsgId, text: "", doneReceived: false };
+
+        const ensureDripRunning = () => {
+          if (dripTimerRef.current !== null || typeof window === "undefined") return;
+          dripTimerRef.current = window.setInterval(() => {
+            const q = pendingQueueRef.current;
+            if (!q) {
+              stopDripTimer();
+              return;
+            }
+            if (q.text.length > 0) {
+              // Release one word (or up to 14 chars for unbroken tokens) per tick
+              const m = /^\S*\s*/.exec(q.text);
+              const takeLen = m && m[0].length > 0 ? Math.min(m[0].length, 14) : 1;
+              const slice = q.text.slice(0, takeLen);
+              q.text = q.text.slice(takeLen);
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === q.botMsgId
+                    ? { ...msg, content: msg.content + slice }
+                    : msg,
+                ),
+              );
+              return;
+            }
+            if (q.doneReceived) {
+              const finishedId = q.botMsgId;
+              stopDripTimer();
+              setIsStreaming(false);
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === finishedId ? { ...msg, streaming: false } : msg,
+                ),
+              );
+              qc.invalidateQueries({ queryKey: ["assistant-threads", hotelId] });
+            }
+          }, 20);
+        };
 
         const handleEvent = (evName: string, rawData: string) => {
           let data: Record<string, unknown>;
@@ -198,7 +252,11 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
             setMessages((prev) =>
               prev.map((m) => {
                 if (m.id !== botMsgId) return m;
-                const idx = m.traces.findIndex((t) => t.agent === step.agent);
+                const idx = m.traces.findIndex(
+                  (t) =>
+                    (t.agent && step.agent && t.agent === step.agent) ||
+                    (t.step && step.step && t.step === step.step),
+                );
                 const nextTraces = [...m.traces];
                 if (idx >= 0) nextTraces[idx] = step;
                 else nextTraces.push(step);
@@ -213,12 +271,10 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
               ),
             );
           } else if (evName === "delta" && typeof data.text === "string") {
-            const chunk = data.text;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === botMsgId ? { ...m, content: m.content + chunk } : m,
-              ),
-            );
+            if (pendingQueueRef.current) {
+              pendingQueueRef.current.text += data.text;
+              ensureDripRunning();
+            }
           } else if (evName === "suggestions" && Array.isArray(data.items)) {
             const items = data.items.filter(
               (x): x is string => typeof x === "string",
@@ -231,12 +287,21 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
           } else if (evName === "error" && typeof data.message === "string") {
             setError(data.message);
           } else if (evName === "done") {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === botMsgId ? { ...m, streaming: false } : m,
-              ),
-            );
-            qc.invalidateQueries({ queryKey: ["assistant-threads", hotelId] });
+            if (pendingQueueRef.current) {
+              pendingQueueRef.current.doneReceived = true;
+              if (pendingQueueRef.current.text.length === 0) {
+                stopDripTimer();
+                setIsStreaming(false);
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === botMsgId ? { ...m, streaming: false } : m,
+                  ),
+                );
+                qc.invalidateQueries({ queryKey: ["assistant-threads", hotelId] });
+              } else {
+                ensureDripRunning();
+              }
+            }
           }
         };
 
@@ -256,19 +321,33 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
             if (rawData) handleEvent(evName, rawData);
           }
         }
+        // If stream closed cleanly without a final "done" frame, mark doneReceived
+        if (pendingQueueRef.current) {
+          pendingQueueRef.current.doneReceived = true;
+          if (pendingQueueRef.current.text.length === 0) {
+            stopDripTimer();
+            setIsStreaming(false);
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === botMsgId ? { ...m, streaming: false } : m,
+              ),
+            );
+          }
+        }
       } catch (err) {
+        stopDripTimer();
+        setIsStreaming(false);
+        setMessages((prev) =>
+          prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+        );
         if ((err as Error)?.name !== "AbortError") {
           setError(err instanceof Error ? err.message : "Assistant connection error");
         }
       } finally {
         abortRef.current = null;
-        setIsStreaming(false);
-        setMessages((prev) =>
-          prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
-        );
       }
     },
-    [hotelId, isStreaming, qc, threadId],
+    [hotelId, isStreaming, qc, stopDripTimer, threadId],
   );
 
   return {
