@@ -47,12 +47,14 @@ export function AssistantComposer({
   const t = useTranslations("assistant");
   const [text, setText] = useState("");
   const [interimText, setInterimText] = useState("");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [slashOpen, setSlashOpen] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
   const [speechSupported, setSpeechSupported] = useState(false);
   const recRef = useRef<SpeechRecLike | null>(null);
   const baseTextRef = useRef("");
+  const interimRef = useRef("");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -62,6 +64,19 @@ export function AssistantComposer({
       webkitSpeechRecognition?: new () => SpeechRecLike;
     };
     setSpeechSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition));
+  }, []);
+
+  const commitInterimToText = useCallback((extra = "") => {
+    const pending = (extra || interimRef.current).trim();
+    interimRef.current = "";
+    setInterimText("");
+    if (!pending) return baseTextRef.current;
+    const base = baseTextRef.current;
+    const sep = base && !base.endsWith(" ") ? " " : "";
+    const merged = `${base}${sep}${pending}`;
+    baseTextRef.current = merged;
+    setText(merged);
+    return merged;
   }, []);
 
   const stopVoice = useCallback(() => {
@@ -77,19 +92,10 @@ export function AssistantComposer({
         // ignore
       }
     }
-    setInterimText((curInterim) => {
-      if (curInterim.trim()) {
-        setText((prev) => {
-          const joined = `${prev}${prev && !prev.endsWith(" ") ? " " : ""}${curInterim.trim()}`;
-          baseTextRef.current = joined;
-          return joined;
-        });
-      }
-      return "";
-    });
+    commitInterimToText();
     setVoiceOn(false);
     onVoiceChange?.(false);
-  }, [onVoiceChange]);
+  }, [commitInterimToText, onVoiceChange]);
 
   useEffect(() => () => stopVoice(), [stopVoice]);
 
@@ -101,6 +107,7 @@ export function AssistantComposer({
       };
       const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
       if (!Ctor) return;
+      setVoiceError(null);
       try {
         const rec = new Ctor();
         rec.lang = lang;
@@ -108,43 +115,53 @@ export function AssistantComposer({
         rec.interimResults = true;
         rec.maxAlternatives = 1;
         baseTextRef.current = initialText;
+        interimRef.current = "";
+        setInterimText("");
 
         rec.onresult = (ev) => {
-          let finalizedChunk = "";
-          let liveInterim = "";
-          const startIdx = typeof ev.resultIndex === "number" ? ev.resultIndex : 0;
-          for (let i = startIdx; i < ev.results.length; i++) {
+          let sessionFinal = "";
+          let sessionInterim = "";
+          for (let i = 0; i < ev.results.length; i++) {
             const res = ev.results[i];
             const part = res?.[0]?.transcript ?? "";
             if (!part) continue;
             if (res?.isFinal) {
-              finalizedChunk += part;
+              sessionFinal += part;
             } else {
-              liveInterim += part;
+              sessionInterim += part;
             }
           }
 
-          if (finalizedChunk) {
-            const base = baseTextRef.current;
-            const sep = base && !base.endsWith(" ") && !finalizedChunk.startsWith(" ") ? " " : "";
-            const nextBase = `${base}${sep}${finalizedChunk}`.trimStart();
-            baseTextRef.current = nextBase;
-            setText(nextBase);
-          }
-          setInterimText(liveInterim.trimStart());
+          const prefix = initialText.trimEnd();
+          const finalTrim = sessionFinal.trim();
+          const committed = [prefix, finalTrim].filter(Boolean).join(" ");
+          baseTextRef.current = committed;
+          setText(committed);
+
+          const cleanInterim = sessionInterim.trimStart();
+          interimRef.current = cleanInterim;
+          setInterimText(cleanInterim);
         };
 
-        rec.onerror = () => {
+        rec.onerror = (ev?: unknown) => {
+          const code = (ev as { error?: string } | undefined)?.error;
           recRef.current = null;
-          setInterimText("");
+          commitInterimToText();
           setVoiceOn(false);
           onVoiceChange?.(false);
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            setVoiceError("Microphone permission denied. Please allow mic access.");
+          } else if (code === "network") {
+            setVoiceError("Voice service unavailable right now. You can type below.");
+          } else if (code && code !== "aborted" && code !== "no-speech") {
+            setVoiceError(`Voice input stopped (${code}).`);
+          }
         };
 
         rec.onend = () => {
           if (recRef.current === rec) {
             recRef.current = null;
-            setInterimText("");
+            commitInterimToText();
             setVoiceOn(false);
             onVoiceChange?.(false);
           }
@@ -156,9 +173,10 @@ export function AssistantComposer({
         onVoiceChange?.(true);
       } catch {
         stopVoice();
+        setVoiceError("Could not start microphone.");
       }
     },
-    [onVoiceChange, stopVoice],
+    [commitInterimToText, onVoiceChange, stopVoice],
   );
 
   const toggleVoice = () => {
@@ -173,22 +191,34 @@ export function AssistantComposer({
     const nextLang = voiceLang === "en-IN" ? "hi-IN" : "en-IN";
     setVoiceLang(nextLang);
     if (voiceOn) {
-      const merged = [text.trim(), interimText.trim()].filter(Boolean).join(" ");
-      stopVoice();
-      setText(merged);
-      window.setTimeout(() => {
+      const merged = commitInterimToText();
+      const oldRec = recRef.current;
+      recRef.current = null;
+      if (oldRec) {
+        oldRec.onresult = null;
+        oldRec.onerror = null;
+        oldRec.onend = () => {
+          startVoiceWithLang(nextLang, merged);
+        };
+        try {
+          oldRec.stop();
+        } catch {
+          startVoiceWithLang(nextLang, merged);
+        }
+      } else {
         startVoiceWithLang(nextLang, merged);
-      }, 60);
+      }
     }
   };
 
   const handleSubmit = () => {
-    const combined = [text.trim(), interimText.trim()].filter(Boolean).join(" ");
+    const combined = [text.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
     if (!combined || isStreaming) return;
     if (voiceOn) stopVoice();
     setSlashOpen(false);
     setText("");
     setInterimText("");
+    interimRef.current = "";
     baseTextRef.current = "";
     onSend(combined);
   };
@@ -254,72 +284,80 @@ export function AssistantComposer({
         )}
 
         <div className="space-y-1.5">
-          {voiceOn && (
-            <div className="min-h-[26px] max-h-24 overflow-y-auto px-2 py-0.5 text-[13.5px] leading-relaxed">
-              {text || interimText ? (
-                <>
-                  <span className="text-[#121211]">{text}</span>
-                  {interimText && (
-                    <span className="text-[#6B6962]">
-                      {text && !text.endsWith(" ") ? " " : ""}
-                      {interimText}
-                    </span>
-                  )}
-                  <span className="pg-stream-caret" aria-hidden />
-                </>
-              ) : (
-                <span className="text-[#83817A]">{t("placeholder")}</span>
-              )}
+          {voiceError && (
+            <div className="rounded-xl bg-[#FBE4E1] px-2.5 py-1 text-[11px] text-[#BE322A] flex items-center justify-between gap-2">
+              <span>{voiceError}</span>
+              <button
+                type="button"
+                onClick={() => setVoiceError(null)}
+                className="font-semibold underline shrink-0"
+              >
+                {t("dismiss")}
+              </button>
             </div>
           )}
 
-          {!voiceOn && (
-            <textarea
-              ref={textareaRef}
-              rows={compact ? 1 : 2}
-              value={text}
-              onFocus={() => onInputFocus?.()}
-              onChange={(e) => {
-                const v = e.target.value;
-                setText(v);
-                setSlashOpen(v.startsWith("/"));
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSubmit();
-                }
-              }}
-              placeholder={t("placeholder")}
-              className="pg-composer-input w-full resize-none border-0 px-2 py-0.5 text-[13.5px] leading-relaxed text-[#121211] placeholder:text-[#83817A] focus:outline-none"
-            />
+          {voiceOn && interimText && (
+            <div className="px-2 text-[12px] leading-snug text-[#6B6962]">
+              <span>{interimText}</span>
+              <span className="pg-stream-caret" aria-hidden />
+            </div>
           )}
+
+          <textarea
+            ref={textareaRef}
+            rows={compact ? 1 : 2}
+            value={text}
+            onFocus={() => onInputFocus?.()}
+            onChange={(e) => {
+              const v = e.target.value;
+              baseTextRef.current = v;
+              setText(v);
+              setSlashOpen(v.startsWith("/"));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+            placeholder={t("placeholder")}
+            className="pg-composer-input w-full resize-none border-0 px-2 py-0.5 text-[13.5px] leading-relaxed text-[#121211] placeholder:text-[#83817A] focus:outline-none"
+          />
 
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
-              {!voiceOn && (
-                <button
-                  type="button"
-                  onClick={() => setSlashOpen((v) => !v)}
-                  className="pg-press inline-flex h-7 items-center gap-1 rounded-full bg-black/[0.045] px-2.5 text-[11px] font-medium text-[#4E4D48] hover:bg-black/[0.08]"
-                >
-                  <Slash className="size-3" aria-hidden />
-                  <span>{t("commandsBtn")}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSlashOpen((v) => !v)}
+                className="pg-press inline-flex h-7 items-center gap-1 rounded-full bg-black/[0.045] px-2.5 text-[11px] font-medium text-[#4E4D48] hover:bg-black/[0.08]"
+              >
+                <Slash className="size-3" aria-hidden />
+                <span>{t("commandsBtn")}</span>
+              </button>
               {speechSupported && (
-                <button
-                  type="button"
-                  onClick={toggleVoice}
-                  className={
-                    voiceOn
-                      ? "pg-press inline-flex h-7 items-center gap-1 rounded-full bg-[#BE322A]/12 px-2.5 text-[11px] font-medium text-[#BE322A]"
-                      : "pg-press inline-flex h-7 items-center gap-1 rounded-full bg-[#B88628]/14 px-2.5 text-[11px] font-medium text-[#8F7118] hover:bg-[#B88628]/22"
-                  }
-                >
-                  <Mic className="size-3" aria-hidden />
-                  <span>{voiceOn ? t("stop") : t("voiceBtn")}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    className={
+                      voiceOn
+                        ? "pg-press inline-flex h-7 items-center gap-1 rounded-full bg-[#BE322A]/12 px-2.5 text-[11px] font-medium text-[#BE322A]"
+                        : "pg-press inline-flex h-7 items-center gap-1 rounded-full bg-[#B88628]/14 px-2.5 text-[11px] font-medium text-[#8F7118] hover:bg-[#B88628]/22"
+                    }
+                  >
+                    <Mic className="size-3" aria-hidden />
+                    <span>{voiceOn ? t("stop") : t("voiceBtn")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={switchVoiceLang}
+                    className="pg-press inline-flex h-7 items-center rounded-full bg-black/[0.045] px-2 text-[10px] font-semibold text-[#4E4D48] hover:bg-black/[0.08]"
+                    title="Switch voice language (EN / HI)"
+                  >
+                    {voiceLang === "en-IN" ? "EN" : "HI"}
+                  </button>
+                </>
               )}
             </div>
 
