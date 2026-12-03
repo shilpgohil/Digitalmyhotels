@@ -18,6 +18,7 @@ interface SpeechRecLike {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 }
 
 const SLASH_COMMANDS = [
@@ -55,6 +56,7 @@ export function AssistantComposer({
   const recRef = useRef<SpeechRecLike | null>(null);
   const baseTextRef = useRef("");
   const interimRef = useRef("");
+  const retryTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -79,34 +81,60 @@ export function AssistantComposer({
     return merged;
   }, []);
 
-  const stopVoice = useCallback(() => {
-    const rec = recRef.current;
-    recRef.current = null;
-    if (rec) {
-      rec.onresult = null;
-      rec.onerror = null;
-      rec.onend = null;
-      try {
+  const releaseRec = useCallback((rec: SpeechRecLike | null) => {
+    if (!rec) return;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    try {
+      if (typeof rec.abort === "function") {
+        rec.abort();
+      } else {
         rec.stop();
-      } catch {
-        // ignore
       }
+    } catch {
+      // ignore
     }
-    commitInterimToText();
-    setVoiceOn(false);
-    onVoiceChange?.(false);
-  }, [commitInterimToText, onVoiceChange]);
+  }, []);
 
-  useEffect(() => () => stopVoice(), [stopVoice]);
+  const stopVoice = useCallback(
+    (commit = true) => {
+      if (retryTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      const rec = recRef.current;
+      recRef.current = null;
+      releaseRec(rec);
+      if (commit) {
+        commitInterimToText();
+      } else {
+        interimRef.current = "";
+        setInterimText("");
+      }
+      setVoiceOn(false);
+      onVoiceChange?.(false);
+    },
+    [commitInterimToText, onVoiceChange, releaseRec],
+  );
+
+  useEffect(() => () => stopVoice(false), [stopVoice]);
 
   const startVoiceWithLang = useCallback(
-    (lang: "en-IN" | "hi-IN", initialText: string) => {
+    (lang: "en-IN" | "hi-IN", initialText: string, attempt = 0) => {
       const win = window as unknown as {
         SpeechRecognition?: new () => SpeechRecLike;
         webkitSpeechRecognition?: new () => SpeechRecLike;
       };
       const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
       if (!Ctor) return;
+
+      // Ensure any previous recognition instance is aborted & released immediately
+      if (recRef.current) {
+        releaseRec(recRef.current);
+        recRef.current = null;
+      }
+
       setVoiceError(null);
       try {
         const rec = new Ctor();
@@ -117,6 +145,7 @@ export function AssistantComposer({
         baseTextRef.current = initialText;
         interimRef.current = "";
         setInterimText("");
+        const startedAt = Date.now();
 
         rec.onresult = (ev) => {
           let sessionFinal = "";
@@ -145,7 +174,24 @@ export function AssistantComposer({
 
         rec.onerror = (ev?: unknown) => {
           const code = (ev as { error?: string } | undefined)?.error;
+          if (recRef.current !== rec) return;
           recRef.current = null;
+          releaseRec(rec);
+
+          // If the previous OS audio session was still closing, retry once cleanly
+          if (
+            (code === "aborted" || code === "audio-capture") &&
+            attempt === 0 &&
+            Date.now() - startedAt < 500 &&
+            typeof window !== "undefined"
+          ) {
+            retryTimerRef.current = window.setTimeout(() => {
+              retryTimerRef.current = null;
+              startVoiceWithLang(lang, baseTextRef.current, 1);
+            }, 160);
+            return;
+          }
+
           commitInterimToText();
           setVoiceOn(false);
           onVoiceChange?.(false);
@@ -153,8 +199,8 @@ export function AssistantComposer({
             setVoiceError("Microphone permission denied. Please allow mic access.");
           } else if (code === "network") {
             setVoiceError("Voice service unavailable right now. You can type below.");
-          } else if (code && code !== "aborted" && code !== "no-speech") {
-            setVoiceError(`Voice input stopped (${code}).`);
+          } else if (code && code !== "no-speech") {
+            setVoiceError(`Voice input stopped (${code}). Tap Voice input to retry.`);
           }
         };
 
@@ -172,16 +218,23 @@ export function AssistantComposer({
         setVoiceOn(true);
         onVoiceChange?.(true);
       } catch {
-        stopVoice();
-        setVoiceError("Could not start microphone.");
+        if (attempt === 0 && typeof window !== "undefined") {
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
+            startVoiceWithLang(lang, initialText, 1);
+          }, 160);
+          return;
+        }
+        stopVoice(true);
+        setVoiceError("Could not start microphone. Please try again.");
       }
     },
-    [commitInterimToText, onVoiceChange, stopVoice],
+    [commitInterimToText, onVoiceChange, releaseRec, stopVoice],
   );
 
   const toggleVoice = () => {
     if (voiceOn) {
-      stopVoice();
+      stopVoice(true);
       return;
     }
     startVoiceWithLang(voiceLang, text);
@@ -195,8 +248,9 @@ export function AssistantComposer({
   const handleSubmit = () => {
     const combined = [text.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
     if (!combined || isStreaming) return;
-    if (voiceOn) stopVoice();
+    if (voiceOn) stopVoice(false);
     setSlashOpen(false);
+    setVoiceError(null);
     setText("");
     setInterimText("");
     interimRef.current = "";
@@ -250,7 +304,7 @@ export function AssistantComposer({
               </span>
               <button
                 type="button"
-                onClick={stopVoice}
+                onClick={() => stopVoice(true)}
                 aria-label={t("dismiss")}
                 className="pg-press rounded-full p-1 text-[#4E4D48] hover:bg-black/5"
               >
