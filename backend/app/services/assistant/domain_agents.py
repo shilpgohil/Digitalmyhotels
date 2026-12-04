@@ -440,14 +440,22 @@ async def _exec_bookings_stay(
         if args.target_date:
             t_date = _parse_date(args.target_date, anchor.hotel_today)
             if t_date != anchor.hotel_today:
-                b_list, _ = await bookings.list_bookings(
-                    db, tenant, status=None, limit=100, offset=0
+                matching = list(
+                    (
+                        await db.execute(
+                            select(Booking)
+                            .where(
+                                Booking.hotel_id == tenant.require_hotel(),
+                                Booking.check_in_date == t_date,
+                                Booking.status.in_(("confirmed", "pending")),
+                            )
+                            .order_by(Booking.created_at.asc())
+                            .limit(50)
+                        )
+                    )
+                    .scalars()
+                    .all()
                 )
-                matching = [
-                    b
-                    for b in b_list
-                    if b.check_in_date == t_date and b.status in ("confirmed", "pending")
-                ]
                 b_outs = await bookings.to_out_many(db, matching[:30])
                 return ToolExecResult(
                     tool_name="bookings_stay_domain",
@@ -931,15 +939,52 @@ async def _exec_config_audit(
     hotel_id = tenant.require_hotel()
     if args.action == "subscription":
         sub = await subscriptions.get_active_subscription(db, hotel_id)
+        plans = await subscriptions.list_plans(db)
+        latest_req = await subscriptions.get_latest_renewal_request(db, hotel_id)
+        current_plan_name: str | None = None
+        if sub and sub.plan_id:
+            try:
+                cur_plan = await subscriptions.get_plan(db, sub.plan_id)
+                current_plan_name = cur_plan.name
+            except Exception:  # noqa: BLE001
+                current_plan_name = None
         return ToolExecResult(
             tool_name="config_audit_domain",
-            domain_label="Subscription Status",
+            domain_label="Subscription & Available Plans",
             json_text=_dump(
                 {
-                    "status": sub.status if sub else "none",
-                    "start_date": sub.start_date if sub else None,
-                    "expiry_date": sub.expiry_date if sub else None,
-                    "grace_days": sub.grace_days if sub else None,
+                    "current_subscription": {
+                        "status": (
+                            subscriptions.compute_sub_status(sub, anchor.hotel_today)
+                            if sub
+                            else "none"
+                        ),
+                        "raw_status": sub.status if sub else "none",
+                        "plan_name": current_plan_name,
+                        "start_date": sub.start_date if sub else None,
+                        "expiry_date": sub.expiry_date if sub else None,
+                        "grace_days": sub.grace_days if sub else None,
+                    },
+                    "latest_renewal_request": (
+                        {
+                            "status": latest_req.status,
+                            "payment_mode": latest_req.payment_mode,
+                            "created_at": latest_req.created_at,
+                        }
+                        if latest_req
+                        else None
+                    ),
+                    "available_plans": [
+                        {
+                            "code": p.code,
+                            "name": p.name,
+                            "duration_days": p.duration_days,
+                            "price": p.price,
+                            "mrp_price": p.mrp_price,
+                            "description": p.description,
+                        }
+                        for p in plans
+                    ],
                 }
             ),
         )
@@ -1123,7 +1168,8 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "name": "config_audit_domain",
                     "description": (
                         "Read hotel overview, 30-day KPIs (ADR, RevPAR, occupancy), "
-                        "check-in/out policies, grace fees, GST mode, subscription status, "
+                        "check-in/out policies, grace fees, GST mode, current subscription "
+                        "status, all available subscription plans & exact prices, "
                         "recent hotel notifications, and recent audit activity logs."
                     ),
                     "parameters": ConfigAuditInput.model_json_schema(),

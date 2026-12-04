@@ -68,6 +68,17 @@ function parseInline(text: string): ReactNode[] {
   return nodes;
 }
 
+function parseCellLines(cell: string): ReactNode {
+  const parts = cell.split(/<br\s*\/?>/gi);
+  if (parts.length === 1) return parseInline(cell);
+  return parts.map((part, idx) => (
+    <Fragment key={idx}>
+      {idx > 0 && <br />}
+      {parseInline(part.trim())}
+    </Fragment>
+  ));
+}
+
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim();
   const stripped = trimmed.replace(/^\|/, "").replace(/\|$/, "");
@@ -160,7 +171,7 @@ export function AssistantMarkdown({
                         /^[\d₹Rs.,\s%-]+$/i.test(cell) && "font-tabular whitespace-nowrap",
                       )}
                     >
-                      {parseInline(cell)}
+                      {parseCellLines(cell)}
                     </td>
                   ))}
                 </tr>
