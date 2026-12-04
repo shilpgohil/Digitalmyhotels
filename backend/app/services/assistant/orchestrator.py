@@ -230,8 +230,34 @@ async def stream_assistant_turn(
                 yield _sse_frame("delta", {"text": piece})
                 await asyncio.sleep(0.015)
         else:
+            # Convert tool_calls + role="tool" messages into plain text context
+            # so stream_answer (which omits `tools`) never triggers a Groq 400
+            # tool_use_failed / missing-tools rejection on primary or fallback models.
+            tool_context_parts: list[str] = []
+            plain_messages: list[dict[str, Any]] = []
+            for m in llm_messages:
+                role = m.get("role")
+                if role == "assistant" and m.get("tool_calls"):
+                    continue
+                if role == "tool":
+                    tool_context_parts.append(str(m.get("content") or ""))
+                    continue
+                plain_messages.append(m)
+
+            if tool_context_parts:
+                plain_messages.insert(
+                    1,
+                    {
+                        "role": "system",
+                        "content": (
+                            "LIVE HOTEL TOOL RESULTS (use these exact facts and numbers):\n"
+                            + "\n---\n".join(tool_context_parts)
+                        ),
+                    },
+                )
+
             async for delta, stream_tokens in client.stream_answer(
-                messages=llm_messages,
+                messages=plain_messages,
                 is_disconnected=is_disconnected,
             ):
                 if stream_tokens:

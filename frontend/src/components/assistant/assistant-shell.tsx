@@ -67,7 +67,7 @@ function ConversationBody({
       <div
         ref={scrollRef}
         className={cn(
-          "flex-1 min-h-0 overflow-y-auto space-y-5",
+          "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-5",
           compact ? "px-4 pt-2 pb-32" : "px-5 pt-5 pb-36",
         )}
       >
@@ -319,13 +319,13 @@ export function AssistantShell() {
     const vh = window.innerHeight || 800;
 
     if (dy < 0) {
-      // Dragging up: smoothly expand height up to 94% of viewport
-      const nextH = Math.min(vh * 0.94, info.baseHeightPx - dy);
+      // Dragging up: smoothly expand height up to 84% of viewport (never push top bar off-screen)
+      const nextH = Math.min(vh * 0.84, info.baseHeightPx - dy);
       sheet.style.transform = "translate3d(0, 0, 0)";
       sheet.style.height = `${Math.round(nextH)}px`;
     } else if (mobileSnap === "full") {
       // Dragging down from full: shrink height until half, then translate down
-      const minHalf = vh * 0.68;
+      const minHalf = vh * 0.64;
       const targetH = info.baseHeightPx - dy;
       if (targetH >= minHalf) {
         sheet.style.transform = "translate3d(0, 0, 0)";
@@ -465,7 +465,8 @@ export function AssistantShell() {
             mobileOpen ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
           )}
           style={{
-            height: mobileSnap === "full" ? "92dvh" : "68dvh",
+            height: mobileSnap === "full" ? "82dvh" : "64dvh",
+            maxHeight: "calc(100% - 56px)",
           }}
         >
           <FluidShaderBg active={mobileOpen} boost={boostShader} />
@@ -532,9 +533,6 @@ export function AssistantShell() {
             <ConversationBody
               compact
               onVoiceChange={setVoiceActive}
-              onInputFocus={() => {
-                if (mobileSnap === "half") setMobileSnap("full");
-              }}
               onNavigate={() => setMobileSnap("closed")}
             />
           </div>

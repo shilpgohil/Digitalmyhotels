@@ -105,7 +105,7 @@ class GroqClient:
                 continue
 
             if resp.status_code >= 400:
-                logger.warning("Groq HTTP %s on %s: %s", resp.status_code, model, resp.text[:300])
+                logger.error("Groq HTTP %s on %s: %s", resp.status_code, model, resp.text[:400])
                 last_err = AppError(
                     "assistant_upstream_error",
                     "Could not reach DMH Intelligence right now. Please try again.",
@@ -164,8 +164,8 @@ class GroqClient:
                         continue
                     if resp.status_code >= 400:
                         raw = await resp.aread()
-                        logger.warning(
-                            "Groq stream %s on %s: %s", resp.status_code, model, raw[:300]
+                        logger.error(
+                            "Groq stream %s on %s: %s", resp.status_code, model, raw[:400]
                         )
                         continue
 

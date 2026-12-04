@@ -111,6 +111,7 @@ class BookingsStayInput(BaseModel):
     )
     status: str | None = None
     query: str | None = None
+    target_date: str | None = None
 
 
 class FinanceGstInput(BaseModel):
@@ -172,6 +173,21 @@ async def _exec_rooms_hk(
         avail_out = await rooms.check_availability(db, tenant, cin, cout)
         avail = avail_out.available
         unavail = avail_out.unavailable
+        all_rooms_list, _ = await rooms.list_rooms(db, tenant, limit=200, offset=0)
+        r_types, _ = await rooms.list_room_types(db, tenant, include_inactive=True)
+        rate_by_type = {rt.id: rt.base_price for rt in r_types}
+        cleaning_rooms = [
+            {
+                "room_number": r.room_number,
+                "type": r.room_type_name,
+                "floor": r.floor,
+                "base_price": rate_by_type.get(r.room_type_id),
+                "status": r.status,
+            }
+            for r in all_rooms_list
+            if r.status in ("cleaning_required", "cleaning_in_progress", "inspection_required")
+        ]
+        ready_avail = [r for r in avail if r.status == "available"]
         cards.append(
             {
                 "kind": "room_carousel",
@@ -188,8 +204,8 @@ async def _exec_rooms_hk(
                                 str(r.room_type_hourly_rate) if r.room_type_hourly_rate else None
                             ),
                             "status": r.status,
-                            "bucket": "available",
-                            "deep_link": "/checkin",
+                            "bucket": _room_bucket(r.status, False),
+                            "deep_link": "/checkin" if r.status == "available" else "/housekeeping",
                         }
                         for r in avail[:10]
                     ]
@@ -206,7 +222,10 @@ async def _exec_rooms_hk(
                 {
                     "check_in": cin,
                     "check_out": cout,
-                    "available_count": len(avail),
+                    "ready_available_count": len(ready_avail),
+                    "total_bookable_count": len(avail),
+                    "cleaning_queue_count": len(cleaning_rooms),
+                    "cleaning_rooms": cleaning_rooms,
                     "unavailable_count": len(unavail),
                     "available_rooms": [
                         {
@@ -217,7 +236,7 @@ async def _exec_rooms_hk(
                             "hourly_rate": r.room_type_hourly_rate,
                             "status": r.status,
                         }
-                        for r in avail[:20]
+                        for r in avail[:25]
                     ],
                     "unavailable_sample": [
                         {
@@ -255,21 +274,23 @@ async def _exec_rooms_hk(
 
     if args.action == "housekeeping":
         tasks = await housekeeping.list_tasks(db, tenant)
+        pending_tasks = [t for t in tasks if t.status != "completed"]
         return ToolExecResult(
             tool_name="rooms_hk_domain",
             domain_label="Housekeeping Queue",
             suggestions=["Show available rooms tonight", "Show maintenance issues"],
             json_text=_dump(
                 {
-                    "task_count": len(tasks),
-                    "tasks": [
+                    "pending_count": len(pending_tasks),
+                    "total_task_history": len(tasks),
+                    "pending_tasks": [
                         {
                             "room_number": t.room_number,
                             "status": t.status,
                             "notes": t.notes,
                             "created_at": t.created_at,
                         }
-                        for t in tasks[:25]
+                        for t in pending_tasks[:40]
                     ],
                 }
             ),
@@ -416,6 +437,30 @@ async def _exec_bookings_stay(
         )
 
     if args.action == "arrivals_today":
+        if args.target_date:
+            t_date = _parse_date(args.target_date, anchor.hotel_today)
+            if t_date != anchor.hotel_today:
+                b_list, _ = await bookings.list_bookings(
+                    db, tenant, status=None, limit=100, offset=0
+                )
+                matching = [
+                    b
+                    for b in b_list
+                    if b.check_in_date == t_date and b.status in ("confirmed", "pending")
+                ]
+                b_outs = await bookings.to_out_many(db, matching[:30])
+                return ToolExecResult(
+                    tool_name="bookings_stay_domain",
+                    domain_label=f"Arrivals ({t_date.isoformat()})",
+                    suggestions=["Show today's arrivals", "Check available rooms tonight"],
+                    json_text=_dump(
+                        {
+                            "target_date": t_date,
+                            "expected_count": len(matching),
+                            "arrivals": [b.model_dump() for b in b_outs],
+                        }
+                    ),
+                )
         arr = await reports.arrivals_today(db, tenant)
         return ToolExecResult(
             tool_name="bookings_stay_domain",
@@ -1013,8 +1058,9 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "name": "bookings_stay_domain",
                     "description": (
                         "Read current in-house guests (with live balance dues), "
-                        "bookings by status/search query, today's arrivals, "
-                        "overdue checkouts, missed arrivals, and guest directory lookup."
+                        "bookings by status/search query, arrivals for today or a specific "
+                        "target_date (YYYY-MM-DD), overdue checkouts, missed arrivals, "
+                        "and guest directory lookup."
                     ),
                     "parameters": BookingsStayInput.model_json_schema(),
                 },

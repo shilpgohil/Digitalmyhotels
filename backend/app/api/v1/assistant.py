@@ -32,7 +32,7 @@ def _require_hotel_owner(
     """Strictly limit assistant access to the Partner Hotel Owner role only."""
     if tenant.is_super_admin or tenant.role != RoleCode.OWNER:
         raise ForbiddenError(
-            "Concierge AI is restricted to the Hotel Owner.",
+            "DMH Intelligence is restricted to the Hotel Owner.",
             code="owner_only",
         )
     return tenant
