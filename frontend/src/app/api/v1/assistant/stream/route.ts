@@ -11,6 +11,7 @@ import type { NextRequest } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const BACKEND = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8001").replace(/\/$/, "");
 
@@ -60,7 +61,45 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  return new Response(backendRes.body, {
+  // Pipe upstream SSE chunks cleanly; if upstream resets mid-stream, emit an
+  // SSE error event instead of abruptly aborting the HTTP/2 stream (which
+  // surfaces as a raw "TypeError: Load failed" in iOS Safari).
+  const upstreamReader = backendRes.body.getReader();
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await upstreamReader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        if (value) {
+          controller.enqueue(value);
+        }
+      } catch {
+        try {
+          const payload = JSON.stringify({
+            code: "stream_interrupted",
+            message: "Connection was interrupted while streaming. Please try again.",
+          });
+          controller.enqueue(encoder.encode(`event: error\ndata: ${payload}\n\n`));
+        } catch {
+          /* ignore */
+        }
+        try {
+          controller.close();
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    cancel() {
+      void upstreamReader.cancel();
+    },
+  });
+
+  return new Response(stream, {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",

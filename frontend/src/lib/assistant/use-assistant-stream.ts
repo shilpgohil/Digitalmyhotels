@@ -173,22 +173,41 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
         });
       };
 
+      let streamCompleted = false;
+
       try {
         let token = getAccessToken();
-        let res = await doFetch(token);
-        if (res.status === 401) {
-          const refreshed = await refreshAccessToken();
-          if (refreshed) {
-            token = getAccessToken();
+        let res: Response | null = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
             res = await doFetch(token);
+            if (res.status === 401) {
+              const refreshed = await refreshAccessToken();
+              if (refreshed) {
+                token = getAccessToken();
+                res = await doFetch(token);
+              }
+            }
+            if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 1100));
+              continue;
+            }
+            break;
+          } catch (netErr) {
+            if ((netErr as Error)?.name === "AbortError" || attempt === 1) {
+              throw netErr;
+            }
+            await new Promise((r) => setTimeout(r, 1100));
           }
         }
 
-        if (!res.ok || !res.body) {
-          let errMsg = `Request failed (${res.status})`;
+        if (!res || !res.ok || !res.body) {
+          let errMsg = `Request failed (${res?.status ?? "network"})`;
           try {
-            const j = await res.json();
-            errMsg = j?.error?.message ?? errMsg;
+            if (res) {
+              const j = await res.json();
+              errMsg = j?.error?.message ?? errMsg;
+            }
           } catch {
             /* ignore */
           }
@@ -287,6 +306,7 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
           } else if (evName === "error" && typeof data.message === "string") {
             setError(data.message);
           } else if (evName === "done") {
+            streamCompleted = true;
             if (pendingQueueRef.current) {
               pendingQueueRef.current.doneReceived = true;
               if (pendingQueueRef.current.text.length === 0) {
@@ -335,13 +355,36 @@ export function useAssistantStream(hotelId: string | null, enabled: boolean) {
           }
         }
       } catch (err) {
+        // iOS Safari occasionally throws "TypeError: Load failed" when an
+        // HTTP/2 SSE stream closes cleanly right after the final `done` frame.
+        if (streamCompleted) {
+          return;
+        }
         stopDripTimer();
         setIsStreaming(false);
         setMessages((prev) =>
-          prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+          prev
+            .map((m) => (m.streaming ? { ...m, streaming: false } : m))
+            .filter(
+              (m) =>
+                !(
+                  m.id === botMsgId &&
+                  !m.content &&
+                  m.cards.length === 0 &&
+                  m.traces.length === 0
+                ),
+            ),
         );
         if ((err as Error)?.name !== "AbortError") {
-          setError(err instanceof Error ? err.message : "Assistant connection error");
+          const raw = err instanceof Error ? err.message : "";
+          const isNetErr = /load failed|failed to fetch|networkerror|network error|offline/i.test(
+            raw,
+          );
+          setError(
+            isNetErr
+              ? "Connection interrupted while reaching DMH Intelligence. Please tap Send again."
+              : raw || "DMH Intelligence connection error",
+          );
         }
       } finally {
         abortRef.current = null;
