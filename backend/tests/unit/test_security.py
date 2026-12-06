@@ -46,3 +46,59 @@ class TestRefreshTokens:
         assert t1 != t2
         assert hash_token(t1) != t1
         assert hash_token(t1) == hash_token(t1)
+
+
+class TestClientIpResolution:
+    def test_loopback_trusts_forwarded_for(self) -> None:
+        from types import SimpleNamespace
+        from starlette.requests import Request
+        from app.api.v1.auth import _client_ip
+
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/login",
+            "headers": [
+                (b"x-forwarded-for", b"203.0.113.5, 10.0.0.1"),
+                (b"x-real-ip", b"203.0.113.99"),
+            ],
+            "client": ("127.0.0.1", 51234),
+        }
+        req = Request(scope)
+        assert _client_ip(req) == "203.0.113.5"
+
+        scope_xri = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/login",
+            "headers": [(b"x-real-ip", b"198.51.100.42")],
+            "client": ("::1", 51234),
+        }
+        assert _client_ip(Request(scope_xri)) == "198.51.100.42"
+        _ = SimpleNamespace
+
+    def test_non_loopback_ignores_spoofed_forwarded_for(self) -> None:
+        from starlette.requests import Request
+        from app.api.v1.auth import _client_ip
+
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/login",
+            "headers": [(b"x-forwarded-for", b"1.2.3.4")],
+            "client": ("198.51.100.7", 51234),
+        }
+        assert _client_ip(Request(scope)) == "198.51.100.7"
+
+    def test_loopback_without_headers_returns_loopback(self) -> None:
+        from starlette.requests import Request
+        from app.api.v1.auth import _client_ip
+
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/login",
+            "headers": [],
+            "client": ("127.0.0.1", 51234),
+        }
+        assert _client_ip(Request(scope)) == "127.0.0.1"

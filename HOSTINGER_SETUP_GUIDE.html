@@ -1,886 +1,486 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>HOSTINGER_SETUP_GUIDE.md</title>
-<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DigitalMyHotels Hostinger VPS Setup Guide</title>
 <style>
-/*
-
-Arduino® Light Theme - Stefania Mellai <s.mellai@arduino.cc>
-
-*/
-
-.hljs {
-  display: block;
-  overflow-x: auto;
-  padding: 0.5em;
-  background: #FFFFFF;
-}
-
-.hljs,
-.hljs-subst {
-  color: #434f54;
-}
-
-.hljs-keyword,
-.hljs-attribute,
-.hljs-selector-tag,
-.hljs-doctag,
-.hljs-name {
-  color: #00979D;
-}
-
-.hljs-built_in,
-.hljs-literal,
-.hljs-bullet,
-.hljs-code,
-.hljs-addition {
-  color: #D35400;
-}
-
-.hljs-regexp,
-.hljs-symbol,
-.hljs-variable,
-.hljs-template-variable,
-.hljs-link,
-.hljs-selector-attr,
-.hljs-selector-pseudo {
-  color: #00979D;
-}
-
-.hljs-type,
-.hljs-string,
-.hljs-selector-id,
-.hljs-selector-class,
-.hljs-quote,
-.hljs-template-tag,
-.hljs-deletion {
-  color: #005C5F;
-}
-
-.hljs-title,
-.hljs-section {
-  color: #880000;
-  font-weight: bold;
-}
-
-.hljs-comment {
-  color: rgba(149,165,166,.8);
-}
-
-.hljs-meta-keyword {
-  color: #728E00;
-}
-
-.hljs-meta {
-  color: #434f54;
-}
-
-.hljs-emphasis {
-  font-style: italic;
-}
-
-.hljs-strong {
-  font-weight: bold;
-}
-
-.hljs-function {
-  color: #728E00;
-}
-
-.hljs-number {
-  color: #8A7B52;  
-}
-
-</style>
-
-<style>
-/*---------------------------------------------------------------------------------------------
- *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Licensed under the MIT License. See License.txt in the project root for license information.
- *--------------------------------------------------------------------------------------------*/
-
-body {
-	font-family:   "HelveticaNeue-Light", sans-serif, "宋体","Segoe WPC", "Segoe UI", "SFUIText-Light","Droid Sans Fallback";
-	font-size: 18px;
-	padding: 0 12px;
-	line-height: 1.6;
-	word-wrap: break-word;
-	color: #333333;
-}
-
-.content-wrapper{
-	max-width: 860px;
-    margin: 0 auto;
-    padding: 0 30px;
-}
-
-#code-csp-warning {
-	position: fixed;
-	top: 0;
-	right: 0;
-	color: white;
-	margin: 16px;
-	text-align: center;
-	font-size: 12px;
-	font-family: sans-serif;
-	background-color:#444444;
-	cursor: pointer;
-	padding: 6px;
-	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
-}
-
-#code-csp-warning:hover {
-	text-decoration: none;
-	background-color:#007acc;
-	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
-}
-
-
-body.scrollBeyondLastLine {
-	margin-bottom: calc(100vh - 22px);
-}
-
-body.showEditorSelection .code-line {
-	position: relative;
-}
-
-body.showEditorSelection .code-active-line:before,
-body.showEditorSelection .code-line:hover:before {
-	content: "";
-	display: block;
-	position: absolute;
-	top: 0;
-	left: -12px;
-	height: 100%;
-}
-
-body.showEditorSelection li.code-active-line:before,
-body.showEditorSelection li.code-line:hover:before {
-	left: -30px;
-}
-
-.vscode-light.showEditorSelection .code-active-line:before {
-	border-left: 3px solid rgba(0, 0, 0, 0.15);
-}
-
-.vscode-light.showEditorSelection .code-line:hover:before {
-	border-left: 3px solid rgba(0, 0, 0, 0.40);
-}
-
-.vscode-dark.showEditorSelection .code-active-line:before {
-	border-left: 3px solid rgba(255, 255, 255, 0.4);
-}
-
-.vscode-dark.showEditorSelection .code-line:hover:before {
-	border-left: 3px solid rgba(255, 255, 255, 0.60);
-}
-
-.vscode-high-contrast.showEditorSelection .code-active-line:before {
-	border-left: 3px solid rgba(255, 160, 0, 0.7);
-}
-
-.vscode-high-contrast.showEditorSelection .code-line:hover:before {
-	border-left: 3px solid rgba(255, 160, 0, 1);
-}
-
-img {
-	max-width: 100%;
-	max-height: 100%;
-}
-
-a {
-	color: #4080D0;
-	text-decoration: none;
-}
-
-a:focus,
-input:focus,
-select:focus,
-textarea:focus {
-	outline: 1px solid -webkit-focus-ring-color;
-	outline-offset: -1px;
-}
-
-hr {
-	border: 0;
-	height: 2px;
-	border-bottom: 2px solid;
-}
-
-h1 {
-	padding-bottom: 0.3em;
-	line-height: 1.2;
-	border-bottom: 1px solid #eee;
-}
-
-
-h2{
-	padding-bottom: .3em;
-    font-size: 2em;
-    line-height: 1.225;
-    border-bottom: 1px solid #eee;
-}
-
-h3{
-	font-size: 1.75em;
-    line-height: 1.225;
-}
-
-h1, h2, h3 {
-	font-weight: bold;
-}
-
-h1 code,
-h2 code,
-h3 code,
-h4 code,
-h5 code,
-h6 code {
-	font-size: inherit;
-	line-height: auto;
-}
-
-a:hover {
-	color: #4080D0;
-	text-decoration: underline;
-}
-
-table {
-	border-collapse: collapse;
-}
-
-table > thead > tr > th {
-	text-align: left;
-	border-bottom: 1px solid;
-}
-
-table > thead > tr > th,
-table > thead > tr > td,
-table > tbody > tr > th,
-table > tbody > tr > td {
-	padding: 5px 10px;
-}
-
-table > tbody > tr + tr > td {
-	border-top: 1px solid;
-}
-
-blockquote {
-	margin: 0 7px 0 5px;
-	padding: 0 16px 0 10px;
-	border-left: 5px solid;
-}
-
-code {
-	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
-	font-size: 14px;
-	line-height: 19px;
-}
-
-body.wordWrap pre {
-	white-space: pre-wrap;
-}
-
-.mac code {
-	font-size: 12px;
-	line-height: 18px;
-}
-
-pre:not(.hljs),
-pre.hljs code > div {
-	padding: 16px;
-	border-radius: 3px;
-	overflow: auto;
-}
-
-/** Theming */
-
-.vscode-light,
-.vscode-light pre code {
-	color: rgb(30, 30, 30);
-}
-
-.vscode-dark,
-.vscode-dark pre code {
-	color: #DDD;
-}
-
-.vscode-high-contrast,
-.vscode-high-contrast pre code {
-	color: white;
-}
-
-.vscode-light code {
-	color: #A31515;
-}
-
-.vscode-dark code {
-	color: #D7BA7D;
-}
-
-.vscode-light pre:not(.hljs),
-.vscode-light code > div {
-	background-color: rgba(220, 220, 220, 0.4);
-}
-
-.vscode-dark pre:not(.hljs),
-.vscode-dark code > div {
-	background-color: rgba(10, 10, 10, 0.4);
-}
-
-.vscode-high-contrast pre:not(.hljs),
-.vscode-high-contrast code > div {
-	background-color: rgb(0, 0, 0);
-}
-
-.vscode-high-contrast h1 {
-	border-color: rgb(0, 0, 0);
-}
-
-.vscode-light table > thead > tr > th {
-	border-color: rgba(0, 0, 0, 0.69);
-}
-
-.vscode-dark table > thead > tr > th {
-	border-color: rgba(255, 255, 255, 0.69);
-}
-
-.vscode-light h1,
-.vscode-light hr,
-.vscode-light table > tbody > tr + tr > td {
-	border-color: rgba(0, 0, 0, 0.18);
-}
-
-.vscode-dark h1,
-.vscode-dark hr,
-.vscode-dark table > tbody > tr + tr > td {
-	border-color: rgba(255, 255, 255, 0.18);
-}
-
-.vscode-light blockquote,
-.vscode-dark blockquote {
-	background: rgba(127, 127, 127, 0.1);
-	border-color: rgba(0, 122, 204, 0.5);
-}
-
-.vscode-high-contrast blockquote {
-	background: transparent;
-	border-color: #fff;
-}
-</style>
-
-<style>
-/* Obsidian syntax defaults for legacy export (PDF / HTML / DOCX) */
-
-.callout {
-	--callout-accent: #0969da;
-	margin: 12px 0;
-	border-radius: 6px;
-	border-left: 4px solid var(--callout-accent);
-	background: rgba(9, 105, 218, 0.08);
-	color: #333333;
-	overflow: hidden;
-}
-
-.callout[data-callout="note"],
-.callout[data-callout="abstract"],
-.callout[data-callout="info"],
-.callout[data-callout="todo"],
-.callout[data-subtype="note"],
-.callout[data-subtype="abstract"],
-.callout[data-subtype="info"],
-.callout[data-subtype="todo"],
-.callout[data-callout="note" i],
-.callout[data-callout="abstract" i],
-.callout[data-callout="info" i],
-.callout[data-callout="todo" i],
-.callout[data-subtype="note" i],
-.callout[data-subtype="abstract" i],
-.callout[data-subtype="info" i],
-.callout[data-subtype="todo" i] {
-	--callout-accent: #0969da;
-	border-left-color: #0969da;
-	background: rgba(9, 105, 218, 0.08);
-}
-
-.callout[data-callout="tip"],
-.callout[data-callout="hint"],
-.callout[data-subtype="tip"],
-.callout[data-subtype="hint"],
-.callout[data-callout="tip" i],
-.callout[data-callout="hint" i],
-.callout[data-subtype="tip" i],
-.callout[data-subtype="hint" i] {
-	--callout-accent: #116329;
-	border-left-color: #116329;
-	background: rgba(17, 99, 41, 0.08);
-}
-
-.callout[data-callout="important"],
-.callout[data-subtype="important"],
-.callout[data-callout="important" i],
-.callout[data-subtype="important" i] {
-	--callout-accent: #8250df;
-	border-left-color: #8250df;
-	background: rgba(130, 80, 223, 0.08);
-}
-
-.callout[data-callout="warning"],
-.callout[data-subtype="warning"],
-.callout[data-callout="warning" i],
-.callout[data-subtype="warning" i] {
-	--callout-accent: #bc4c00;
-	border-left-color: #bc4c00;
-	background: rgba(188, 76, 0, 0.08);
-}
-
-.callout[data-callout="caution"],
-.callout[data-callout="danger"],
-.callout[data-callout="error"],
-.callout[data-callout="bug"],
-.callout[data-callout="fail"],
-.callout[data-subtype="caution"],
-.callout[data-subtype="danger"],
-.callout[data-subtype="error"],
-.callout[data-subtype="bug"],
-.callout[data-subtype="fail"],
-.callout[data-callout="caution" i],
-.callout[data-callout="danger" i],
-.callout[data-callout="error" i],
-.callout[data-callout="bug" i],
-.callout[data-callout="fail" i],
-.callout[data-subtype="caution" i],
-.callout[data-subtype="danger" i],
-.callout[data-subtype="error" i],
-.callout[data-subtype="bug" i],
-.callout[data-subtype="fail" i] {
-	--callout-accent: #cf222e;
-	border-left-color: #cf222e;
-	background: rgba(207, 34, 46, 0.08);
-}
-
-.callout[data-callout="question"],
-.callout[data-callout="help"],
-.callout[data-callout="faq"],
-.callout[data-subtype="question"],
-.callout[data-subtype="help"],
-.callout[data-subtype="faq"],
-.callout[data-callout="question" i],
-.callout[data-callout="help" i],
-.callout[data-callout="faq" i],
-.callout[data-subtype="question" i],
-.callout[data-subtype="help" i],
-.callout[data-subtype="faq" i] {
-	--callout-accent: #9a6700;
-	border-left-color: #9a6700;
-	background: rgba(154, 103, 0, 0.08);
-}
-
-.callout .callout-title,
-.callout .callout-info {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 12px 14px 0;
-	margin-bottom: 10px;
-	color: var(--callout-accent);
-}
-
-.callout .callout-title-icon,
-.callout .callout-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 16px;
-	height: 16px;
-	flex-shrink: 0;
-	color: var(--callout-accent);
-}
-
-.callout .callout-title-icon svg {
-	width: 16px;
-	height: 16px;
-}
-
-.callout .callout-title-inner,
-.callout .callout-info > .callout-title {
-	font-weight: 700;
-	font-size: 0.95em;
-	line-height: 1.35;
-	color: var(--callout-accent);
-}
-
-.callout .callout-content {
-	padding: 6px 14px 12px;
-	color: #333333;
-}
-
-.callout .callout-content > :first-child {
-	margin-top: 0;
-}
-
-.callout .callout-content > :last-child {
-	margin-bottom: 0;
-}
-
-.obsidian-wikilink {
-	color: #7c3aed;
-	text-decoration: underline;
-}
-
-.obsidian-wikilink-embed {
-	display: inline-block;
-	padding: 2px 8px;
-	border: 1px dashed #d0d7de;
-	border-radius: 4px;
-	color: #7c3aed;
-}
-
-.obsidian-tag {
-	color: #7c3aed;
-	background: rgba(124, 58, 237, 0.12);
-	border-radius: 4px;
-	padding: 0 4px;
-}
-
-mark {
-	background: rgba(154, 103, 0, 0.35);
-	color: inherit;
-	padding: 0 2px;
-	border-radius: 2px;
-}
-
-[data-type="yaml-front-matter"] {
-	margin: 0 0 16px;
-}
-
-.vditor-properties {
-	border: 1px solid #d0d7de;
-	border-radius: 8px;
-	background: #f6f8fa;
-	overflow: hidden;
-}
-
-.vditor-properties__heading {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border-bottom: 1px solid #d0d7de;
-	background: #f3f4f6;
-	font-size: 0.85rem;
-	font-weight: 600;
-	color: #6b7280;
-}
-
-.vditor-properties__heading-icon::before {
-	content: "☰";
-	opacity: 0.75;
-}
-
-.vditor-properties__table {
-	display: flex;
-	flex-direction: column;
-}
-
-.vditor-properties__row {
-	display: grid;
-	grid-template-columns: minmax(120px, 34%) 1fr;
-	gap: 8px 12px;
-	align-items: start;
-	padding: 8px 12px;
-	border-top: 1px solid rgba(208, 215, 222, 0.45);
-}
-
-.vditor-properties__row:first-child {
-	border-top: none;
-}
-
-.vditor-properties__key {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
-	color: #6b7280;
-	font-size: 0.85rem;
-}
-
-.vditor-properties__key-icon {
-	flex-shrink: 0;
-	width: 14px;
-	height: 14px;
-	opacity: 0.72;
-	text-align: center;
-}
-
-.vditor-properties__key-icon[data-icon="tag"]::before { content: "#"; }
-.vditor-properties__key-icon[data-icon="alias"]::before { content: "⛓"; }
-.vditor-properties__key-icon[data-icon="date"]::before { content: "📅"; }
-.vditor-properties__key-icon[data-icon="toggle"]::before { content: "◉"; }
-.vditor-properties__key-icon[data-icon="number"]::before { content: "#"; }
-.vditor-properties__key-icon[data-icon="list"]::before { content: "≡"; }
-.vditor-properties__key-icon[data-icon="text"]::before { content: "T"; }
-
-.vditor-properties__key-label {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.vditor-properties__value {
-	min-width: 0;
-	font-size: 0.92rem;
-	color: #333333;
-	word-break: break-word;
-}
-
-.vditor-properties__value--tags,
-.vditor-properties__value--aliases {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-}
-
-.vditor-properties__value--aliases {
-	gap: 6px;
-}
-
-.vditor-properties__list {
-	margin: 0;
-	padding-left: 1.1rem;
-}
-
-.vditor-properties__checkbox {
-	display: inline-block;
-	width: 14px;
-	height: 14px;
-	margin-right: 6px;
-	border: 1px solid #d0d7de;
-	border-radius: 3px;
-	vertical-align: -2px;
-	background: #ffffff;
-}
-
-.vditor-properties__checkbox[is-checked="true"] {
-	background: #7c3aed;
-	border-color: #7c3aed;
-	box-shadow: inset 0 0 0 2px #ffffff;
-}
-
-.vditor-properties__empty {
-	opacity: 0.45;
-}
-
-</style>
-
-<style>
-pre {
-	background-color: #f8f8f8;
-	border: 1px solid #cccccc;
-	border-radius: 3px;
-	overflow-x: auto;
-	white-space: pre-wrap;
-	overflow-wrap: break-word;
-}
-
-pre:not(.hljs) {
-	padding: 23px;
-	line-height: 19px;
-}
-
-blockquote {
-	background: rgba(127, 127, 127, 0.1);
-	border-color: rgba(0, 122, 204, 0.5);
-}
-
-.emoji {
-	height: 1.4em;
-}
-
-/* for inline code */
-:not(pre):not(.hljs) > code {
-	color: #C9AE75; /* Change the old color so it seems less like an error */
-	font-size: inherit;
-}
-
-/* Page Break : use <div class="page"/> to insert page break
--------------------------------------------------------- */
-.page {
-	page-break-after: always;
-}
-
-.table-of-contents li{
-	list-style-type: initial;
-}
-
-</style>
-
-<style>
-@font-face{font-display:block;font-family:KaTeX_AMS;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_AMS-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_AMS-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_AMS-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Caligraphic;font-style:normal;font-weight:700;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Caligraphic-Bold.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Caligraphic-Bold.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Caligraphic-Bold.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Caligraphic;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Caligraphic-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Caligraphic-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Caligraphic-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Fraktur;font-style:normal;font-weight:700;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Fraktur-Bold.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Fraktur-Bold.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Fraktur-Bold.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Fraktur;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Fraktur-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Fraktur-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Fraktur-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Main;font-style:normal;font-weight:700;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Bold.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Bold.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Bold.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Main;font-style:italic;font-weight:700;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-BoldItalic.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-BoldItalic.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-BoldItalic.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Main;font-style:italic;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Italic.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Italic.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Italic.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Main;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Main-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Math;font-style:italic;font-weight:700;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Math-BoldItalic.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Math-BoldItalic.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Math-BoldItalic.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Math;font-style:italic;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Math-Italic.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Math-Italic.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Math-Italic.ttf") format("truetype")}@font-face{font-display:block;font-family:"KaTeX_SansSerif";font-style:normal;font-weight:700;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Bold.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Bold.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Bold.ttf") format("truetype")}@font-face{font-display:block;font-family:"KaTeX_SansSerif";font-style:italic;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Italic.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Italic.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Italic.ttf") format("truetype")}@font-face{font-display:block;font-family:"KaTeX_SansSerif";font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_SansSerif-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Script;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Script-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Script-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Script-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Size1;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size1-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size1-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size1-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Size2;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size2-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size2-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size2-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Size3;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size3-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size3-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size3-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Size4;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size4-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size4-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Size4-Regular.ttf") format("truetype")}@font-face{font-display:block;font-family:KaTeX_Typewriter;font-style:normal;font-weight:400;src:url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Typewriter-Regular.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Typewriter-Regular.woff") format("woff"),url("https://cdn.jsdelivr.net/npm/katex@0.16.2/dist/fonts/KaTeX_Typewriter-Regular.ttf") format("truetype")}.katex{font:normal 1.21em KaTeX_Main,Times New Roman,serif;line-height:1.2;position:relative;text-indent:0;text-rendering:auto}.katex *{-ms-high-contrast-adjust:none!important;border-color:currentColor}.katex .katex-version:after{content:"0.16.47"}.katex .katex-mathml{border:0;-webkit-clip-path:inset(50%);clip-path:inset(50%);height:1px;overflow:hidden;padding:0;position:absolute;width:1px}.katex .katex-html>.newline{display:block}.katex .base{position:relative;white-space:nowrap;width:-webkit-min-content;width:-moz-min-content;width:min-content}.katex .base,.katex .strut{display:inline-block}.katex .textbf{font-weight:700}.katex .textit{font-style:italic}.katex .textrm{font-family:KaTeX_Main}.katex .textsf{font-family:KaTeX_SansSerif}.katex .texttt{font-family:KaTeX_Typewriter}.katex .mathnormal{font-family:KaTeX_Math;font-style:italic}.katex .mathit{font-family:KaTeX_Main;font-style:italic}.katex .mathrm{font-style:normal}.katex .mathbf{font-family:KaTeX_Main;font-weight:700}.katex .boldsymbol{font-family:KaTeX_Math;font-style:italic;font-weight:700}.katex .amsrm,.katex .mathbb,.katex .textbb{font-family:KaTeX_AMS}.katex .mathcal{font-family:KaTeX_Caligraphic}.katex .mathfrak,.katex .textfrak{font-family:KaTeX_Fraktur}.katex .mathboldfrak,.katex .textboldfrak{font-family:KaTeX_Fraktur;font-weight:700}.katex .mathtt{font-family:KaTeX_Typewriter}.katex .mathscr,.katex .textscr{font-family:KaTeX_Script}.katex .mathsf,.katex .textsf{font-family:KaTeX_SansSerif}.katex .mathboldsf,.katex .textboldsf{font-family:KaTeX_SansSerif;font-weight:700}.katex .mathitsf,.katex .mathsfit,.katex .textitsf{font-family:KaTeX_SansSerif;font-style:italic}.katex .mainrm{font-family:KaTeX_Main;font-style:normal}.katex .vlist-t{border-collapse:collapse;display:inline-table;table-layout:fixed}.katex .vlist-r{display:table-row}.katex .vlist{display:table-cell;position:relative;vertical-align:bottom}.katex .vlist>span{display:block;height:0;position:relative}.katex .vlist>span>span{display:inline-block}.katex .vlist>span>.pstrut{overflow:hidden;width:0}.katex .vlist-t2{margin-right:-2px}.katex .vlist-s{display:table-cell;font-size:1px;min-width:2px;vertical-align:bottom;width:2px}.katex .vbox{align-items:baseline;display:inline-flex;flex-direction:column}.katex .hbox{width:100%}.katex .hbox,.katex .thinbox{display:inline-flex;flex-direction:row}.katex .thinbox{max-width:0;width:0}.katex .msupsub{text-align:left}.katex .mfrac>span>span{text-align:center}.katex .mfrac .frac-line{border-bottom-style:solid;display:inline-block;width:100%}.katex .hdashline,.katex .hline,.katex .mfrac .frac-line,.katex .overline .overline-line,.katex .rule,.katex .underline .underline-line{min-height:1px}.katex .mspace{display:inline-block}.katex .smash{display:inline;line-height:0}.katex .clap,.katex .llap,.katex .rlap{position:relative;width:0}.katex .clap>.inner,.katex .llap>.inner,.katex .rlap>.inner{position:absolute}.katex .clap>.fix,.katex .llap>.fix,.katex .rlap>.fix{display:inline-block}.katex .llap>.inner{right:0}.katex .clap>.inner,.katex .rlap>.inner{left:0}.katex .clap>.inner>span{margin-left:-50%;margin-right:50%}.katex .rule{border:0 solid;display:inline-block;position:relative}.katex .hline,.katex .overline .overline-line,.katex .underline .underline-line{border-bottom-style:solid;display:inline-block;width:100%}.katex .hdashline{border-bottom-style:dashed;display:inline-block;width:100%}.katex .sqrt>.root{margin-left:.2777777778em;margin-right:-.5555555556em}.katex .fontsize-ensurer.reset-size1.size1,.katex .sizing.reset-size1.size1{font-size:1em}.katex .fontsize-ensurer.reset-size1.size2,.katex .sizing.reset-size1.size2{font-size:1.2em}.katex .fontsize-ensurer.reset-size1.size3,.katex .sizing.reset-size1.size3{font-size:1.4em}.katex .fontsize-ensurer.reset-size1.size4,.katex .sizing.reset-size1.size4{font-size:1.6em}.katex .fontsize-ensurer.reset-size1.size5,.katex .sizing.reset-size1.size5{font-size:1.8em}.katex .fontsize-ensurer.reset-size1.size6,.katex .sizing.reset-size1.size6{font-size:2em}.katex .fontsize-ensurer.reset-size1.size7,.katex .sizing.reset-size1.size7{font-size:2.4em}.katex .fontsize-ensurer.reset-size1.size8,.katex .sizing.reset-size1.size8{font-size:2.88em}.katex .fontsize-ensurer.reset-size1.size9,.katex .sizing.reset-size1.size9{font-size:3.456em}.katex .fontsize-ensurer.reset-size1.size10,.katex .sizing.reset-size1.size10{font-size:4.148em}.katex .fontsize-ensurer.reset-size1.size11,.katex .sizing.reset-size1.size11{font-size:4.976em}.katex .fontsize-ensurer.reset-size2.size1,.katex .sizing.reset-size2.size1{font-size:.8333333333em}.katex .fontsize-ensurer.reset-size2.size2,.katex .sizing.reset-size2.size2{font-size:1em}.katex .fontsize-ensurer.reset-size2.size3,.katex .sizing.reset-size2.size3{font-size:1.1666666667em}.katex .fontsize-ensurer.reset-size2.size4,.katex .sizing.reset-size2.size4{font-size:1.3333333333em}.katex .fontsize-ensurer.reset-size2.size5,.katex .sizing.reset-size2.size5{font-size:1.5em}.katex .fontsize-ensurer.reset-size2.size6,.katex .sizing.reset-size2.size6{font-size:1.6666666667em}.katex .fontsize-ensurer.reset-size2.size7,.katex .sizing.reset-size2.size7{font-size:2em}.katex .fontsize-ensurer.reset-size2.size8,.katex .sizing.reset-size2.size8{font-size:2.4em}.katex .fontsize-ensurer.reset-size2.size9,.katex .sizing.reset-size2.size9{font-size:2.88em}.katex .fontsize-ensurer.reset-size2.size10,.katex .sizing.reset-size2.size10{font-size:3.4566666667em}.katex .fontsize-ensurer.reset-size2.size11,.katex .sizing.reset-size2.size11{font-size:4.1466666667em}.katex .fontsize-ensurer.reset-size3.size1,.katex .sizing.reset-size3.size1{font-size:.7142857143em}.katex .fontsize-ensurer.reset-size3.size2,.katex .sizing.reset-size3.size2{font-size:.8571428571em}.katex .fontsize-ensurer.reset-size3.size3,.katex .sizing.reset-size3.size3{font-size:1em}.katex .fontsize-ensurer.reset-size3.size4,.katex .sizing.reset-size3.size4{font-size:1.1428571429em}.katex .fontsize-ensurer.reset-size3.size5,.katex .sizing.reset-size3.size5{font-size:1.2857142857em}.katex .fontsize-ensurer.reset-size3.size6,.katex .sizing.reset-size3.size6{font-size:1.4285714286em}.katex .fontsize-ensurer.reset-size3.size7,.katex .sizing.reset-size3.size7{font-size:1.7142857143em}.katex .fontsize-ensurer.reset-size3.size8,.katex .sizing.reset-size3.size8{font-size:2.0571428571em}.katex .fontsize-ensurer.reset-size3.size9,.katex .sizing.reset-size3.size9{font-size:2.4685714286em}.katex .fontsize-ensurer.reset-size3.size10,.katex .sizing.reset-size3.size10{font-size:2.9628571429em}.katex .fontsize-ensurer.reset-size3.size11,.katex .sizing.reset-size3.size11{font-size:3.5542857143em}.katex .fontsize-ensurer.reset-size4.size1,.katex .sizing.reset-size4.size1{font-size:.625em}.katex .fontsize-ensurer.reset-size4.size2,.katex .sizing.reset-size4.size2{font-size:.75em}.katex .fontsize-ensurer.reset-size4.size3,.katex .sizing.reset-size4.size3{font-size:.875em}.katex .fontsize-ensurer.reset-size4.size4,.katex .sizing.reset-size4.size4{font-size:1em}.katex .fontsize-ensurer.reset-size4.size5,.katex .sizing.reset-size4.size5{font-size:1.125em}.katex .fontsize-ensurer.reset-size4.size6,.katex .sizing.reset-size4.size6{font-size:1.25em}.katex .fontsize-ensurer.reset-size4.size7,.katex .sizing.reset-size4.size7{font-size:1.5em}.katex .fontsize-ensurer.reset-size4.size8,.katex .sizing.reset-size4.size8{font-size:1.8em}.katex .fontsize-ensurer.reset-size4.size9,.katex .sizing.reset-size4.size9{font-size:2.16em}.katex .fontsize-ensurer.reset-size4.size10,.katex .sizing.reset-size4.size10{font-size:2.5925em}.katex .fontsize-ensurer.reset-size4.size11,.katex .sizing.reset-size4.size11{font-size:3.11em}.katex .fontsize-ensurer.reset-size5.size1,.katex .sizing.reset-size5.size1{font-size:.5555555556em}.katex .fontsize-ensurer.reset-size5.size2,.katex .sizing.reset-size5.size2{font-size:.6666666667em}.katex .fontsize-ensurer.reset-size5.size3,.katex .sizing.reset-size5.size3{font-size:.7777777778em}.katex .fontsize-ensurer.reset-size5.size4,.katex .sizing.reset-size5.size4{font-size:.8888888889em}.katex .fontsize-ensurer.reset-size5.size5,.katex .sizing.reset-size5.size5{font-size:1em}.katex .fontsize-ensurer.reset-size5.size6,.katex .sizing.reset-size5.size6{font-size:1.1111111111em}.katex .fontsize-ensurer.reset-size5.size7,.katex .sizing.reset-size5.size7{font-size:1.3333333333em}.katex .fontsize-ensurer.reset-size5.size8,.katex .sizing.reset-size5.size8{font-size:1.6em}.katex .fontsize-ensurer.reset-size5.size9,.katex .sizing.reset-size5.size9{font-size:1.92em}.katex .fontsize-ensurer.reset-size5.size10,.katex .sizing.reset-size5.size10{font-size:2.3044444444em}.katex .fontsize-ensurer.reset-size5.size11,.katex .sizing.reset-size5.size11{font-size:2.7644444444em}.katex .fontsize-ensurer.reset-size6.size1,.katex .sizing.reset-size6.size1{font-size:.5em}.katex .fontsize-ensurer.reset-size6.size2,.katex .sizing.reset-size6.size2{font-size:.6em}.katex .fontsize-ensurer.reset-size6.size3,.katex .sizing.reset-size6.size3{font-size:.7em}.katex .fontsize-ensurer.reset-size6.size4,.katex .sizing.reset-size6.size4{font-size:.8em}.katex .fontsize-ensurer.reset-size6.size5,.katex .sizing.reset-size6.size5{font-size:.9em}.katex .fontsize-ensurer.reset-size6.size6,.katex .sizing.reset-size6.size6{font-size:1em}.katex .fontsize-ensurer.reset-size6.size7,.katex .sizing.reset-size6.size7{font-size:1.2em}.katex .fontsize-ensurer.reset-size6.size8,.katex .sizing.reset-size6.size8{font-size:1.44em}.katex .fontsize-ensurer.reset-size6.size9,.katex .sizing.reset-size6.size9{font-size:1.728em}.katex .fontsize-ensurer.reset-size6.size10,.katex .sizing.reset-size6.size10{font-size:2.074em}.katex .fontsize-ensurer.reset-size6.size11,.katex .sizing.reset-size6.size11{font-size:2.488em}.katex .fontsize-ensurer.reset-size7.size1,.katex .sizing.reset-size7.size1{font-size:.4166666667em}.katex .fontsize-ensurer.reset-size7.size2,.katex .sizing.reset-size7.size2{font-size:.5em}.katex .fontsize-ensurer.reset-size7.size3,.katex .sizing.reset-size7.size3{font-size:.5833333333em}.katex .fontsize-ensurer.reset-size7.size4,.katex .sizing.reset-size7.size4{font-size:.6666666667em}.katex .fontsize-ensurer.reset-size7.size5,.katex .sizing.reset-size7.size5{font-size:.75em}.katex .fontsize-ensurer.reset-size7.size6,.katex .sizing.reset-size7.size6{font-size:.8333333333em}.katex .fontsize-ensurer.reset-size7.size7,.katex .sizing.reset-size7.size7{font-size:1em}.katex .fontsize-ensurer.reset-size7.size8,.katex .sizing.reset-size7.size8{font-size:1.2em}.katex .fontsize-ensurer.reset-size7.size9,.katex .sizing.reset-size7.size9{font-size:1.44em}.katex .fontsize-ensurer.reset-size7.size10,.katex .sizing.reset-size7.size10{font-size:1.7283333333em}.katex .fontsize-ensurer.reset-size7.size11,.katex .sizing.reset-size7.size11{font-size:2.0733333333em}.katex .fontsize-ensurer.reset-size8.size1,.katex .sizing.reset-size8.size1{font-size:.3472222222em}.katex .fontsize-ensurer.reset-size8.size2,.katex .sizing.reset-size8.size2{font-size:.4166666667em}.katex .fontsize-ensurer.reset-size8.size3,.katex .sizing.reset-size8.size3{font-size:.4861111111em}.katex .fontsize-ensurer.reset-size8.size4,.katex .sizing.reset-size8.size4{font-size:.5555555556em}.katex .fontsize-ensurer.reset-size8.size5,.katex .sizing.reset-size8.size5{font-size:.625em}.katex .fontsize-ensurer.reset-size8.size6,.katex .sizing.reset-size8.size6{font-size:.6944444444em}.katex .fontsize-ensurer.reset-size8.size7,.katex .sizing.reset-size8.size7{font-size:.8333333333em}.katex .fontsize-ensurer.reset-size8.size8,.katex .sizing.reset-size8.size8{font-size:1em}.katex .fontsize-ensurer.reset-size8.size9,.katex .sizing.reset-size8.size9{font-size:1.2em}.katex .fontsize-ensurer.reset-size8.size10,.katex .sizing.reset-size8.size10{font-size:1.4402777778em}.katex .fontsize-ensurer.reset-size8.size11,.katex .sizing.reset-size8.size11{font-size:1.7277777778em}.katex .fontsize-ensurer.reset-size9.size1,.katex .sizing.reset-size9.size1{font-size:.2893518519em}.katex .fontsize-ensurer.reset-size9.size2,.katex .sizing.reset-size9.size2{font-size:.3472222222em}.katex .fontsize-ensurer.reset-size9.size3,.katex .sizing.reset-size9.size3{font-size:.4050925926em}.katex .fontsize-ensurer.reset-size9.size4,.katex .sizing.reset-size9.size4{font-size:.462962963em}.katex .fontsize-ensurer.reset-size9.size5,.katex .sizing.reset-size9.size5{font-size:.5208333333em}.katex .fontsize-ensurer.reset-size9.size6,.katex .sizing.reset-size9.size6{font-size:.5787037037em}.katex .fontsize-ensurer.reset-size9.size7,.katex .sizing.reset-size9.size7{font-size:.6944444444em}.katex .fontsize-ensurer.reset-size9.size8,.katex .sizing.reset-size9.size8{font-size:.8333333333em}.katex .fontsize-ensurer.reset-size9.size9,.katex .sizing.reset-size9.size9{font-size:1em}.katex .fontsize-ensurer.reset-size9.size10,.katex .sizing.reset-size9.size10{font-size:1.2002314815em}.katex .fontsize-ensurer.reset-size9.size11,.katex .sizing.reset-size9.size11{font-size:1.4398148148em}.katex .fontsize-ensurer.reset-size10.size1,.katex .sizing.reset-size10.size1{font-size:.2410800386em}.katex .fontsize-ensurer.reset-size10.size2,.katex .sizing.reset-size10.size2{font-size:.2892960463em}.katex .fontsize-ensurer.reset-size10.size3,.katex .sizing.reset-size10.size3{font-size:.337512054em}.katex .fontsize-ensurer.reset-size10.size4,.katex .sizing.reset-size10.size4{font-size:.3857280617em}.katex .fontsize-ensurer.reset-size10.size5,.katex .sizing.reset-size10.size5{font-size:.4339440694em}.katex .fontsize-ensurer.reset-size10.size6,.katex .sizing.reset-size10.size6{font-size:.4821600771em}.katex .fontsize-ensurer.reset-size10.size7,.katex .sizing.reset-size10.size7{font-size:.5785920926em}.katex .fontsize-ensurer.reset-size10.size8,.katex .sizing.reset-size10.size8{font-size:.6943105111em}.katex .fontsize-ensurer.reset-size10.size9,.katex .sizing.reset-size10.size9{font-size:.8331726133em}.katex .fontsize-ensurer.reset-size10.size10,.katex .sizing.reset-size10.size10{font-size:1em}.katex .fontsize-ensurer.reset-size10.size11,.katex .sizing.reset-size10.size11{font-size:1.1996142719em}.katex .fontsize-ensurer.reset-size11.size1,.katex .sizing.reset-size11.size1{font-size:.2009646302em}.katex .fontsize-ensurer.reset-size11.size2,.katex .sizing.reset-size11.size2{font-size:.2411575563em}.katex .fontsize-ensurer.reset-size11.size3,.katex .sizing.reset-size11.size3{font-size:.2813504823em}.katex .fontsize-ensurer.reset-size11.size4,.katex .sizing.reset-size11.size4{font-size:.3215434084em}.katex .fontsize-ensurer.reset-size11.size5,.katex .sizing.reset-size11.size5{font-size:.3617363344em}.katex .fontsize-ensurer.reset-size11.size6,.katex .sizing.reset-size11.size6{font-size:.4019292605em}.katex .fontsize-ensurer.reset-size11.size7,.katex .sizing.reset-size11.size7{font-size:.4823151125em}.katex .fontsize-ensurer.reset-size11.size8,.katex .sizing.reset-size11.size8{font-size:.578778135em}.katex .fontsize-ensurer.reset-size11.size9,.katex .sizing.reset-size11.size9{font-size:.6945337621em}.katex .fontsize-ensurer.reset-size11.size10,.katex .sizing.reset-size11.size10{font-size:.8336012862em}.katex .fontsize-ensurer.reset-size11.size11,.katex .sizing.reset-size11.size11{font-size:1em}.katex .delimsizing.size1{font-family:KaTeX_Size1}.katex .delimsizing.size2{font-family:KaTeX_Size2}.katex .delimsizing.size3{font-family:KaTeX_Size3}.katex .delimsizing.size4{font-family:KaTeX_Size4}.katex .delimsizing.mult .delim-size1>span{font-family:KaTeX_Size1}.katex .delimsizing.mult .delim-size4>span{font-family:KaTeX_Size4}.katex .nulldelimiter{display:inline-block;width:.12em}.katex .delimcenter,.katex .op-symbol{position:relative}.katex .op-symbol.small-op{font-family:KaTeX_Size1}.katex .op-symbol.large-op{font-family:KaTeX_Size2}.katex .accent>.vlist-t,.katex .op-limits>.vlist-t{text-align:center}.katex .accent .accent-body{position:relative}.katex .accent .accent-body:not(.accent-full){width:0}.katex .overlay{display:block}.katex .mtable .vertical-separator{display:inline-block;min-width:1px}.katex .mtable .arraycolsep{display:inline-block}.katex .mtable .col-align-c>.vlist-t{text-align:center}.katex .mtable .col-align-l>.vlist-t{text-align:left}.katex .mtable .col-align-r>.vlist-t{text-align:right}.katex .svg-align{text-align:left}.katex svg{fill:currentColor;stroke:currentColor;display:block;height:inherit;position:absolute;width:100%}.katex svg path{stroke:none}.katex svg{fill-rule:nonzero;fill-opacity:1;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1}.katex img{border-style:none;max-height:none;max-width:none;min-height:0;min-width:0}.katex .stretchy{display:block;overflow:hidden;position:relative;width:100%}.katex .stretchy:after,.katex .stretchy:before{content:""}.katex .hide-tail{overflow:hidden;position:relative;width:100%}.katex .halfarrow-left{left:0;overflow:hidden;position:absolute;width:50.2%}.katex .halfarrow-right{overflow:hidden;position:absolute;right:0;width:50.2%}.katex .brace-left{left:0;overflow:hidden;position:absolute;width:25.1%}.katex .brace-center{left:25%;overflow:hidden;position:absolute;width:50%}.katex .brace-right{overflow:hidden;position:absolute;right:0;width:25.1%}.katex .x-arrow-pad{padding:0 .5em}.katex .cd-arrow-pad{padding:0 .55556em 0 .27778em}.katex .mover,.katex .munder,.katex .x-arrow{text-align:center}.katex .boxpad{padding:0 .3em}.katex .fbox,.katex .fcolorbox{border:.04em solid;box-sizing:border-box}.katex .cancel-pad{padding:0 .2em}.katex .cancel-lap{margin-left:-.2em;margin-right:-.2em}.katex .sout{border-bottom-style:solid;border-bottom-width:.08em}.katex .angl{border-right:.049em solid;border-top:.049em solid;box-sizing:border-box;margin-right:.03889em}.katex .anglpad{padding:0 .03889em}.katex .eqn-num:before{content:"(" counter(katexEqnNo) ")";counter-increment:katexEqnNo}.katex .mml-eqn-num:before{content:"(" counter(mmlEqnNo) ")";counter-increment:mmlEqnNo}.katex .mtr-glue{width:50%}.katex .cd-vert-arrow{display:inline-block;position:relative}.katex .cd-label-left{display:inline-block;position:absolute;right:calc(50% + .3em);text-align:left}.katex .cd-label-right{display:inline-block;left:calc(50% + .3em);position:absolute;text-align:right}.katex-display{display:block;margin:1em 0;text-align:center}.katex-display>.katex{display:block;text-align:center;white-space:nowrap}.katex-display>.katex>.katex-html{display:block;position:relative}.katex-display>.katex>.katex-html>.tag{position:absolute;right:0}.katex-display.leqno>.katex>.katex-html>.tag{left:0;right:auto}.katex-display.fleqn>.katex{padding-left:2em;text-align:left}body{counter-reset:katexEqnNo mmlEqnNo}
-
-</style>
-<style>
-body {
-    padding-top: 6px;
-}
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; background: #fff; max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; line-height: 1.6; }
+  h1 { font-size: 1.9rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+  h2 { font-size: 1.4rem; margin-top: 2rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  h3 { font-size: 1.1rem; margin-top: 1.4rem; }
+  pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; overflow-x: auto; font-size: 0.875rem; line-height: 1.45; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: #f1f5f9; padding: 2px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  blockquote { margin: 1rem 0; padding: 10px 16px; border-left: 4px solid #d97706; background: #fffbeb; color: #451a03; border-radius: 0 6px 6px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.92rem; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; font-weight: 600; }
 </style>
 </head>
 <body>
-    <div class="content-wrapper">
-        <h1 id="digitalmyhotels-hostinger-vps-setup-guide" tabindex="-1">DigitalMyHotels Hostinger VPS Setup Guide</h1>
-<p>This guide contains the exact steps and configuration files needed to deploy and run the DigitalMyHotels backend and frontend on your Hostinger VPS.</p>
-<h2 id="1.-system-overview-and-ports" tabindex="-1">1. System Overview and Ports</h2>
-<p>The server hosts the full stack locally on a single machine:</p>
-<ol>
-<li>Frontend runs on port 4000 and serves app.digitalmyhotels.com.</li>
-<li>Backend FastAPI service runs on port 4050 and serves admin.digitalmyhotels.com.</li>
-<li>PostgreSQL runs locally on port 5432 with database name digitalmyhotel.</li>
-<li>Uploaded media files are stored locally on the server disk under the local storage folder.</li>
-</ol>
-<p>All logins occur through the frontend website at https://app.digitalmyhotels.com/login. The backend domain admin.digitalmyhotels.com only handles API requests and health checks.</p>
-<h2 id="2.-backend-setup" tabindex="-1">2. Backend Setup</h2>
-<h3 id="step-2.1%3A-go-to-the-backend-folder-and-pull-the-latest-code" tabindex="-1">Step 2.1: Go to the backend folder and pull the latest code</h3>
-<pre class='hljs'><code><div><span class="hljs-built_in">cd</span> /home/digitalmyhotels-admin/htdocs/admin.digitalmyhotels.com/Digitalmyhotels/backend
-git pull origin master
-</div></code></pre>
-<h3 id="step-2.2%3A-configure-the-backend-environment-file" tabindex="-1">Step 2.2: Configure the Backend Environment File</h3>
-<p>Open or create the .env file in the backend directory:</p>
-<pre class='hljs'><code><div>nano /home/digitalmyhotels-admin/htdocs/admin.digitalmyhotels.com/Digitalmyhotels/backend/.env
-</div></code></pre>
-<p>Paste the following configuration into the file. Replace your_postgres_password with the actual PostgreSQL user password:</p>
-<pre class='hljs'><code><div><span class="hljs-attr">APP_NAME</span>=DigitalMyHotels
-<span class="hljs-attr">APP_ENV</span>=production
-<span class="hljs-attr">DEBUG</span>=<span class="hljs-literal">false</span>
-<span class="hljs-attr">DOCS_ENABLED</span>=<span class="hljs-literal">true</span>
+<h1 id="digitalmyhotels-hostinger-vps-production-deployment-devops-guide">DigitalMyHotels — Hostinger VPS Production Deployment &amp; DevOps Guide</h1>
+<p><strong>Target Stack:</strong> Monorepo (<code>backend/</code> + <code>frontend/</code>) on Ubuntu 22.04 / 24.04 VPS (Hostinger KVM / CloudPanel)<br />
+<strong>Topology:</strong> <code>Nginx (HTTPS :443)</code> → <code>Next.js 15 (:4000)</code> → <code>FastAPI (:4050)</code> → <code>PostgreSQL 16 (:5432)</code></p>
+<blockquote>
+<p><strong>Read Section 1 first</strong> if an existing Hostinger deployment is failing backend communication / login handshake. Over 90% of Hostinger handshake failures come from either <strong><code>API_PROXY_TARGET</code> not being set at BOTH Next.js build-time and runtime</strong>, setting <code>NEXT_PUBLIC_API_URL</code> cross-origin, or missing <code>libgl1</code> causing FastAPI to crash on <code>import cv2</code>.</p>
+</blockquote>
+<hr />
+<h2 id="1-architecture-why-backend-handshake-breaks">1. Architecture &amp; Why Backend Handshake Breaks</h2>
+<p>Unlike a static SPA talking directly to a separate API domain, DigitalMyHotels uses a <strong>same-origin Backend-for-Frontend (BFF) proxy</strong> inside Next.js so <code>HttpOnly</code> refresh cookies (<code>dmh_refresh</code>), CORS, and SSE streaming work seamlessly across desktop and mobile browsers:</p>
+<pre><code class="language-text">Browser (https://app.digitalmyhotels.com)
+   │  All requests go SAME-ORIGIN to /api/v1/* (NEXT_PUBLIC_API_URL MUST stay empty)
+   ▼
+Nginx (:443 TLS) ──► proxy_pass http://127.0.0.1:4000 (Next.js)
+   │                   Sets Host, X-Forwarded-Proto $scheme, X-Forwarded-For, client_max_body_size 25M
+   ▼
+Next.js 15 App Server (127.0.0.1:4000 — built &amp; started inside frontend/)
+   ├─ POST /api/v1/auth/login      ──► Next.js Route Handler (reads runtime API_PROXY_TARGET)
+   ├─ POST /api/v1/auth/refresh    ──► Next.js Route Handler (reads runtime API_PROXY_TARGET; forwards Cookie + X-Refresh-Token + body)
+   ├─ POST /api/v1/auth/logout     ──► Next.js Route Handler (reads runtime API_PROXY_TARGET)
+   ├─ POST /api/v1/assistant/stream──► Next.js SSE Route Handler (reads runtime API_PROXY_TARGET, unbuffered)
+   └─ All other /api/:path*, /health ─► next.config.ts rewrites() (BAKED AT `npm run build` TIME from API_PROXY_TARGET!)
+   │
+   ▼
+FastAPI / Uvicorn (127.0.0.1:4050 — single worker `--workers 1`, started inside backend/)
+   │
+   ▼
+PostgreSQL 16 (127.0.0.1:5432) + Disk Storage (/var/lib/digitalmyhotels/uploads) or Backblaze B2
+</code></pre>
+<h3 id="critical-handshake-rules-do-not-skip">Critical Handshake Rules (Do Not Skip)</h3>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why It Matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>API_PROXY_TARGET=http://127.0.0.1:4050</code> MUST exist during BOTH <code>npm run build</code> AND runtime</strong></td>
+<td><code>frontend/next.config.ts</code> defaults to <code>http://127.0.0.1:8001</code> (local dev port). <code>rewrites()</code> bakes <code>API_PROXY_TARGET</code> into <code>.next/routes-manifest.json</code> at <strong>build time</strong> (serving <code>/api/v1/auth/me</code>, bookings, rooms, <code>/health</code>), while <code>src/app/api/v1/auth/*.ts</code> and <code>assistant/stream/route.ts</code> read <code>process.env.API_PROXY_TARGET</code> at <strong>runtime</strong>. If missing in either place, Next tries port <code>8001</code> instead of <code>4050</code>.</td>
+</tr>
+<tr>
+<td><strong><code>NEXT_PUBLIC_API_URL</code> MUST remain empty (<code>""</code>)</strong></td>
+<td>Setting <code>NEXT_PUBLIC_API_URL=https://admin.digitalmyhotels.com</code> forces the browser cross-origin, breaking <code>dmh_refresh</code> first-party cookie re-issuance in <code>/api/v1/auth/login</code> and <code>/refresh</code>.</td>
+</tr>
+<tr>
+<td><strong>Build &amp; start inside the exact subdirectories</strong></td>
+<td>Repo root is a monorepo. Backend commands run in <code>&lt;repo&gt;/backend</code>; frontend commands run in <code>&lt;repo&gt;/frontend</code>.</td>
+</tr>
+<tr>
+<td><strong>HTTPS + <code>X-Forwarded-Proto $scheme</code> in Nginx</strong></td>
+<td>In <code>NODE_ENV=production</code>, Next sets <code>dmh_refresh</code> cookie with <code>Secure=true</code>. Over plain <code>http://</code> IP URLs, browsers drop <code>Secure</code> cookies (dual-channel <code>X-Refresh-Token</code> fallback now keeps sessions working, but HTTPS is mandatory for production cookies).</td>
+</tr>
+<tr>
+<td><strong>Always run FastAPI with <code>--workers 1</code></strong></td>
+<td>Rate limiting (<code>app/core/rate_limit.py</code>) is in-memory per process, and <code>app/main.py</code> launches 4 background sweep loops in FastAPI <code>lifespan</code>. Multiple workers duplicate sweeps and split login rate counters.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-server-prerequisites-ubuntu-2204-2404">2. Server Prerequisites (Ubuntu 22.04 / 24.04)</h2>
+<pre><code class="language-bash">sudo apt update &amp;&amp; sudo apt upgrade -y
 
-<span class="hljs-comment"># Database connection to local PostgreSQL on VPS</span>
-<span class="hljs-attr">DATABASE_URL</span>=postgresql+asyncpg://digitalmyhotelusr:your_postgres_password@<span class="hljs-number">127.0</span>.<span class="hljs-number">0.1</span>:<span class="hljs-number">5432</span>/digitalmyhotel
+# 1. Python 3.12 (required by backend/pyproject.toml &gt;=3.12) + build tools
+sudo apt install -y python3.12 python3.12-venv python3.12-dev build-essential
 
-<span class="hljs-comment"># Security keys</span>
-<span class="hljs-attr">SECRET_KEY</span>=<span class="hljs-number">9</span>af56b2c8e1d4f3a7c0e2b5d8f1a4c7e9b2d5f8a1c4e7b0d3f6a9c2e5b8d1f4a
-<span class="hljs-attr">UPI_ENCRYPTION_KEY</span>=v1-local-fernet-key-replace-with-valid-fernet-base64-key==
+# 2. REQUIRED OpenCV shared libraries for ID / Aadhaar / QR scanner (app/services/id_scanner.py)
+# Without libgl1 and libglib2.0-0, `import cv2` crashes FastAPI on boot with libGL.so.1 error!
+sudo apt install -y libgl1 libglib2.0-0
 
-<span class="hljs-comment"># Session persistence settings</span>
-<span class="hljs-attr">ACCESS_TOKEN_EXPIRE_MINUTES</span>=<span class="hljs-number">43200</span>
-<span class="hljs-attr">REFRESH_TOKEN_EXPIRE_DAYS</span>=<span class="hljs-number">90</span>
-<span class="hljs-attr">REFRESH_COOKIE_NAME</span>=dmh_refresh
-<span class="hljs-attr">REFRESH_COOKIE_SECURE</span>=<span class="hljs-literal">true</span>
-<span class="hljs-attr">REFRESH_COOKIE_SAMESITE</span>=lax
+# 3. Node.js 24 LTS (matches CI workflow) or Node &gt;= 20 + PM2
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+sudo apt install -y nodejs
+sudo npm install -g pm2
 
-<span class="hljs-comment"># Storage configured to local VPS NVMe disk</span>
-<span class="hljs-attr">STORAGE_BACKEND</span>=local
-<span class="hljs-attr">LOCAL_STORAGE_PATH</span>=/home/digitalmyhotels-admin/htdocs/admin.digitalmyhotels.com/Digitalmyhotels/backend/.local-storage
+# 4. PostgreSQL 16, Nginx, Certbot
+sudo apt install -y postgresql postgresql-contrib nginx certbot python3-certbot-nginx curl openssl git
+</code></pre>
+<p>Verify installed runtimes:</p>
+<pre><code class="language-bash">python3.12 --version   # Must be 3.12.x
+node -v                # Node 20.x or 24.x
+psql --version         # PostgreSQL 16.x
+</code></pre>
+<hr />
+<h2 id="3-clone-repository-persistent-storage-directory">3. Clone Repository &amp; Persistent Storage Directory</h2>
+<p>Keep uploaded guest IDs, selfies, receipts, and hotel logos <strong>outside</strong> the git repository directory so clean rebuilds or re-clones never risk deleting tenant files:</p>
+<pre><code class="language-bash">sudo mkdir -p /var/www/digitalmyhotels /var/lib/digitalmyhotels/uploads
+sudo chown -R $USER:$USER /var/www/digitalmyhotels /var/lib/digitalmyhotels
 
-<span class="hljs-comment"># CORS origins</span>
-<span class="hljs-attr">CORS_ORIGINS</span>=[<span class="hljs-string">&quot;https://app.digitalmyhotels.com&quot;</span>,<span class="hljs-string">&quot;https://admin.digitalmyhotels.com&quot;</span>]
+git clone https://github.com/YOUR_ORG/YOUR_REPO.git /var/www/digitalmyhotels
+</code></pre>
+<blockquote>
+<p><strong>Note for CloudPanel users:</strong> If your site lives at <code>/home/digitalmyhotels-app/htdocs/app.digitalmyhotels.com</code>, adjust <code>/var/www/digitalmyhotels</code> to that path in all <code>WorkingDirectory</code>, <code>cwd</code>, <code>.venv</code>, and Nginx <code>root</code> lines below. Always <code>cd .../backend</code> for Python and <code>cd .../frontend</code> for Next.js.</p>
+</blockquote>
+<hr />
+<h2 id="4-postgresql-16-database-setup">4. PostgreSQL 16 Database Setup</h2>
+<pre><code class="language-bash">sudo -u postgres psql &lt;&lt;'SQL'
+CREATE USER dmh_user WITH PASSWORD 'REPLACE_WITH_STRONG_DB_PASSWORD';
+CREATE DATABASE digitalmyhotels_prod OWNER dmh_user;
+GRANT ALL PRIVILEGES ON DATABASE digitalmyhotels_prod TO dmh_user;
+\c digitalmyhotels_prod
+GRANT ALL ON SCHEMA public TO dmh_user;
+SQL
+</code></pre>
+<p>Verify local DB connection:</p>
+<pre><code class="language-bash">PGPASSWORD='REPLACE_WITH_STRONG_DB_PASSWORD' psql -h 127.0.0.1 -p 5432 -U dmh_user -d digitalmyhotels_prod -c &quot;SELECT 1;&quot;
+</code></pre>
+<p><em>(Note: Local Docker dev uses port <code>5434</code>; VPS native PostgreSQL runs on standard port <code>5432</code>.)</em></p>
+<hr />
+<h2 id="5-backend-setup-fastapi-on-1270014050">5. Backend Setup (<code>FastAPI</code> on <code>127.0.0.1:4050</code>)</h2>
+<h3 id="51-virtual-environment-dependencies">5.1 Virtual Environment &amp; Dependencies</h3>
+<pre><code class="language-bash">cd /var/www/digitalmyhotels/backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+</code></pre>
+<p>Quick sanity check that native libraries load cleanly before configuring <code>.env</code>:</p>
+<pre><code class="language-bash">python -c &quot;import cv2, zxingcpp, asyncpg, fastapi; print('All native deps OK')&quot;
+</code></pre>
+<h3 id="52-generate-cryptographic-keys">5.2 Generate Cryptographic Keys</h3>
+<p>Run once and save securely (back them up in a password manager):</p>
+<pre><code class="language-bash"># JWT signing secret (rotate only if intentionally forcing all users to re-login)
+openssl rand -hex 32
 
-<span class="hljs-comment"># Background jobs and notifications</span>
-<span class="hljs-attr">EMAIL_BACKEND</span>=stub
-<span class="hljs-attr">EMAIL_FROM</span>=noreply@digitalmyhotels.com
-<span class="hljs-attr">ENABLE_SWEEP_JOBS</span>=<span class="hljs-literal">false</span>
-</div></code></pre>
-<h3 id="step-2.3%3A-create-local-storage-directory" tabindex="-1">Step 2.3: Create Local Storage Directory</h3>
-<p>Create the upload directory and grant read and write permissions:</p>
-<pre class='hljs'><code><div><span class="hljs-built_in">mkdir</span> -p /home/digitalmyhotels-admin/htdocs/admin.digitalmyhotels.com/Digitalmyhotels/backend/.local-storage
-<span class="hljs-built_in">chmod</span> -R 775 /home/digitalmyhotels-admin/htdocs/admin.digitalmyhotels.com/Digitalmyhotels/backend/.local-storage
-</div></code></pre>
-<h3 id="step-2.4%3A-activate-virtual-environment%2C-run-migrations%2C-and-seed-database" tabindex="-1">Step 2.4: Activate Virtual Environment, Run Migrations, and Seed Database</h3>
-<p>Activate the Python virtual environment and run the database migrations:</p>
-<pre class='hljs'><code><div><span class="hljs-built_in">cd</span> /home/digitalmyhotels-admin/htdocs/admin.digitalmyhotels.com/Digitalmyhotels/backend
-<span class="hljs-built_in">source</span> ../.venv/bin/activate
-alembic upgrade <span class="hljs-built_in">head</span>
-</div></code></pre>
-<p>Run the complete platform seed to create system roles, default plans, demo hotel, and the super admin:</p>
-<pre class='hljs'><code><div>python -m scripts.seed
-</div></code></pre>
-<p>Or run the dedicated super admin seed command to create or reset the super admin account directly:</p>
-<pre class='hljs'><code><div>python -m scripts.seed_superadmin
-</div></code></pre>
-<p>The command creates or updates the Super Admin user in PostgreSQL:
-Email: superadmin@digitalmyhotels.in
-Password: ChangeMe123!</p>
-<p>Verify that the Super Admin exists in the database:</p>
-<pre class='hljs'><code><div><span class="hljs-built_in">sudo</span> -u postgres psql -d digitalmyhotel -c <span class="hljs-string">&quot;SELECT id, email, is_super_admin, is_active FROM users WHERE email=&#x27;superadmin@digitalmyhotels.in&#x27;;&quot;</span>
-</div></code></pre>
-<p>Test the login endpoint directly from the server terminal:</p>
-<pre class='hljs'><code><div>curl -X POST http://127.0.0.1:4050/api/v1/auth/login \
-  -H <span class="hljs-string">&quot;Content-Type: application/json&quot;</span> \
-  -d <span class="hljs-string">&#x27;{&quot;email&quot;:&quot;superadmin@digitalmyhotels.in&quot;,&quot;password&quot;:&quot;ChangeMe123!&quot;}&#x27;</span>
-</div></code></pre>
-<p>A successful response returns status 200 with an access token and user object showing is_super_admin as true.</p>
-<h3 id="step-2.5%3A-restart-backend-service" tabindex="-1">Step 2.5: Restart Backend Service</h3>
-<p>Restart the systemd background service:</p>
-<pre class='hljs'><code><div><span class="hljs-built_in">sudo</span> systemctl restart digitalmyhotels
-<span class="hljs-built_in">sudo</span> systemctl status digitalmyhotels
-</div></code></pre>
-<h3 id="step-2.6%3A-test-backend-endpoints" tabindex="-1">Step 2.6: Test Backend Endpoints</h3>
-<p>Verify that the backend is live and healthy:</p>
-<pre class='hljs'><code><div>curl -I https://admin.digitalmyhotels.com/
-curl https://admin.digitalmyhotels.com/health
-curl https://admin.digitalmyhotels.com/health/db
-</div></code></pre>
-<p>Expected result for health checks is status 200 with JSON status ok.</p>
-<h2 id="3.-frontend-setup" tabindex="-1">3. Frontend Setup</h2>
-<h3 id="step-3.1%3A-go-to-the-frontend-folder-and-pull-the-latest-code" tabindex="-1">Step 3.1: Go to the frontend folder and pull the latest code</h3>
-<pre class='hljs'><code><div><span class="hljs-built_in">cd</span> /home/digitalmyhotels-app/htdocs/app.digitalmyhotels.com
-git pull origin master
-</div></code></pre>
-<h3 id="step-3.2%3A-configure-the-frontend-environment-file" tabindex="-1">Step 3.2: Configure the Frontend Environment File</h3>
-<p>Open or create the .env.production file:</p>
-<pre class='hljs'><code><div>nano /home/digitalmyhotels-app/htdocs/app.digitalmyhotels.com/.env.production
-</div></code></pre>
-<p>Paste the following variables:</p>
-<pre class='hljs'><code><div><span class="hljs-attr">NODE_ENV</span>=production
-<span class="hljs-attr">NEXT_PUBLIC_APP_URL</span>=https://app.digitalmyhotels.com
-<span class="hljs-attr">API_PROXY_TARGET</span>=http://<span class="hljs-number">127.0</span>.<span class="hljs-number">0.1</span>:<span class="hljs-number">4050</span>
-<span class="hljs-attr">NEXT_PUBLIC_ENABLE_IDLE_LOGOUT</span>=<span class="hljs-literal">false</span>
-</div></code></pre>
-<h3 id="step-3.3%3A-install-dependencies-and-build-application" tabindex="-1">Step 3.3: Install Dependencies and Build Application</h3>
-<pre class='hljs'><code><div><span class="hljs-built_in">cd</span> /home/digitalmyhotels-app/htdocs/app.digitalmyhotels.com
+# Fernet key for guest IDs &amp; hotel UPI IDs at rest
+python -c &quot;from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())&quot;
+</code></pre>
+<blockquote>
+<p><strong>CRITICAL:</strong> Never change <code>UPI_ENCRYPTION_KEY</code> after live hotels onboard without placing the old key in <code>UPI_ENCRYPTION_KEY_PREVIOUS</code>. Changing it without key rotation makes stored hotel UPI IDs and guest full IDs unreadable.</p>
+</blockquote>
+<h3 id="53-create-varwwwdigitalmyhotelsbackendenv">5.3 Create <code>/var/www/digitalmyhotels/backend/.env</code></h3>
+<p>Every variable below matches <code>backend/app/core/config.py</code>:</p>
+<pre><code class="language-ini"># ── Application ────────────────────────────────────────────────────────────────
+APP_NAME=DigitalMyHotels
+APP_ENV=production
+DEBUG=false
+DOCS_ENABLED=false
+API_V1_PREFIX=/api/v1
+
+# ── Database (PostgreSQL 16 on VPS localhost:5432) ─────────────────────────────
+DATABASE_URL=postgresql+asyncpg://dmh_user:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/digitalmyhotels_prod
+SQL_ECHO=false
+
+# ── Auth &amp; JWT / Refresh Tokens ────────────────────────────────────────────────
+SECRET_KEY=REPLACE_WITH_OPENSSL_RAND_HEX_32
+ACCESS_TOKEN_EXPIRE_MINUTES=525600
+REFRESH_TOKEN_EXPIRE_DAYS=365
+REFRESH_COOKIE_NAME=dmh_refresh
+REFRESH_COOKIE_PATH=/api/v1/auth
+REFRESH_COOKIE_DOMAIN=
+REFRESH_ROTATION_GRACE_SECONDS=2592000
+
+# ── Field Encryption (Fernet) ──────────────────────────────────────────────────
+UPI_ENCRYPTION_KEY=REPLACE_WITH_REAL_FERNET_KEY
+UPI_ENCRYPTION_KEY_PREVIOUS=
+
+# ── CORS ───────────────────────────────────────────────────────────────────────
+CORS_ORIGINS=[&quot;https://app.digitalmyhotels.com&quot;,&quot;https://admin.digitalmyhotels.com&quot;]
+
+# ── Rate Limiting (in-memory, requires --workers 1) ────────────────────────────
+RATE_LIMIT_LOGIN_PER_MINUTE=10
+RATE_LIMIT_ASSISTANT_PER_MINUTE=30
+
+# ── File Storage ───────────────────────────────────────────────────────────────
+# Option A: Persistent VPS disk (recommended when single-VPS Hostinger setup)
+STORAGE_BACKEND=local
+LOCAL_STORAGE_PATH=/var/lib/digitalmyhotels/uploads
+
+# Option B: Backblaze B2 (uncomment &amp; switch STORAGE_BACKEND=b2 if using external object storage)
+# STORAGE_BACKEND=b2
+# B2_KEY_ID=
+# B2_APPLICATION_KEY=
+# B2_BUCKET_NAME=Digitialmyhotels
+# B2_ENDPOINT=https://s3.us-east-005.backblazeb2.com
+# B2_REGION=us-east-005
+# B2_PUBLIC_BASE_URL=
+
+# Option C: Cloudflare R2 (uncomment &amp; switch STORAGE_BACKEND=r2 if migrating to R2)
+# R2_ACCOUNT_ID=
+# R2_ACCESS_KEY_ID=
+# R2_SECRET_ACCESS_KEY=
+# R2_BUCKET_NAME=digitalmyhotels-uploads
+# R2_PUBLIC_BASE_URL=
+
+# ── Email (Password Reset &amp; Invoices) ──────────────────────────────────────────
+# Use &quot;resend&quot; in production with RESEND_API_KEY; use &quot;stub&quot; only while testing without email
+EMAIL_BACKEND=resend
+EMAIL_FROM=noreply@digitalmyhotels.com
+RESEND_API_KEY=REPLACE_WITH_RESEND_API_KEY
+
+# ── Platform UPI Defaults (also configurable in Super Admin UI) ────────────────
+PLATFORM_UPI_ID=
+PLATFORM_UPI_PAYEE_NAME=DigitalMyHotels
+PLATFORM_LOGO_URL=
+
+# ── DMH Intelligence AI Concierge (Owner Read-Only Assistant via Groq) ─────────
+# Required ONLY if hotel owners use DMH Intelligence chat (/api/v1/assistant/stream)
+GROQ_API_KEY=REPLACE_WITH_GROQ_API_KEY
+GROQ_BASE_URL=https://api.groq.com/openai/v1
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_FALLBACK_MODEL=llama-3.3-70b-versatile
+GROQ_FAST_FALLBACK_MODEL=llama-3.1-8b-instant
+GROQ_TIMEOUT_SECONDS=45
+
+# ── Keep-Alive Self-Ping (Render only) ─────────────────────────────────────────
+# Leave BLANK on Hostinger VPS so background keep-alive stays disabled under systemd
+BACKEND_PUBLIC_URL=
+</code></pre>
+<blockquote>
+<p><strong>Removed / Legacy Variable Note:</strong> Earlier guides listed <code>ENABLE_SWEEP_JOBS=false</code>. That setting does <strong>not</strong> exist in <code>backend/app/core/config.py</code>. Background sweeps (<code>overdue_sweep_loop</code>, <code>reminders_loop</code>, <code>low_availability_loop</code>, <code>selfie_sweep_loop</code>) start inside FastAPI's <code>lifespan</code> automatically; simply keep <code>--workers 1</code>.</p>
+</blockquote>
+<h3 id="54-run-alembic-migrations-production-seed">5.4 Run Alembic Migrations &amp; Production Seed</h3>
+<pre><code class="language-bash">cd /var/www/digitalmyhotels/backend
+source .venv/bin/activate
+
+# 1. Apply all database migrations
+alembic upgrade head
+
+# 2. Seed production subscription plans (plan-1m, plan-3m, plan-6m, plan-12m)
+python -m scripts.seed_plans
+
+# 3. Seed Super Admin account ONLY (no demo hotel data)
+python -m scripts.seed_superadmin
+</code></pre>
+<blockquote>
+<p><strong>Production vs Demo Seeding:</strong>
+- Use <strong><code>scripts.seed_plans</code> + <code>scripts.seed_superadmin</code></strong> on live production. Log in immediately and change the seeded Super Admin password.
+- Use <code>scripts.seed</code> / <code>scripts.seed_demo</code> <strong>ONLY</strong> on QA/demo environments (they create a sample <em>"Meridian Court"</em> hotel and demo logins).</p>
+</blockquote>
+<h3 id="55-configure-backend-systemd-service">5.5 Configure Backend Systemd Service</h3>
+<p>Create <code>/etc/systemd/system/digitalmyhotels-api.service</code>:</p>
+<pre><code class="language-ini">[Unit]
+Description=DigitalMyHotels FastAPI Backend
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/digitalmyhotels/backend
+EnvironmentFile=/var/www/digitalmyhotels/backend/.env
+ExecStart=/var/www/digitalmyhotels/backend/.venv/bin/uvicorn app.main:app \
+  --host 127.0.0.1 \
+  --port 4050 \
+  --workers 1 \
+  --proxy-headers \
+  --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+</code></pre>
+<p>Ensure <code>www-data</code> (or your CloudPanel runtime user) owns the uploads directory and <code>.venv</code> is readable:</p>
+<pre><code class="language-bash">sudo chown -R www-data:www-data /var/lib/digitalmyhotels/uploads
+sudo chmod -R a+rX /var/www/digitalmyhotels/backend/.venv
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now digitalmyhotels-api
+sudo systemctl status digitalmyhotels-api
+</code></pre>
+<p>Verify backend is listening and database checkout is healthy:</p>
+<pre><code class="language-bash">curl -i http://127.0.0.1:4050/health
+curl -i http://127.0.0.1:4050/health/db
+</code></pre>
+<p>Expected: HTTP <code>200 OK</code> JSON with <code>"status":"ok"</code> on both endpoints. If <code>/health</code> fails, check <code>sudo journalctl -u digitalmyhotels-api -n 80 --no-pager</code> before continuing.</p>
+<hr />
+<h2 id="6-frontend-setup-nextjs-15-on-1270014000">6. Frontend Setup (<code>Next.js 15</code> on <code>127.0.0.1:4000</code>)</h2>
+<h3 id="61-create-varwwwdigitalmyhotelsfrontendenvproduction">6.1 Create <code>/var/www/digitalmyhotels/frontend/.env.production</code></h3>
+<pre><code class="language-ini">NODE_ENV=production
+
+# MUST remain empty so browser calls stay same-origin (/api/v1/*)
+NEXT_PUBLIC_API_URL=
+
+# Server-side proxy target pointing to local FastAPI (port 4050)
+# Required at BOTH `npm run build` time (next.config.ts rewrites) AND PM2 runtime (auth/SSE route handlers)
+API_PROXY_TARGET=http://127.0.0.1:4050
+
+# Optional idle auto-logout (true/false)
+NEXT_PUBLIC_ENABLE_IDLE_LOGOUT=false
+</code></pre>
+<h3 id="62-install-dependencies-build-inside-frontend">6.2 Install Dependencies &amp; Build Inside <code>frontend/</code></h3>
+<pre><code class="language-bash">cd /var/www/digitalmyhotels/frontend
 npm install
-npm run build
-</div></code></pre>
-<h3 id="step-3.4%3A-restart-frontend-process" tabindex="-1">Step 3.4: Restart Frontend Process</h3>
-<p>Restart your Node or PM2 process running on port 4000:</p>
-<pre class='hljs'><code><div>pm2 restart all || npm run start -- -p 4000
-</div></code></pre>
-<h2 id="4.-super-admin-login-instructions" tabindex="-1">4. Super Admin Login Instructions</h2>
-<ol>
-<li>
-<p>Open your browser and navigate to:
-https://app.digitalmyhotels.com/login</p>
-</li>
-<li>
-<p>Log in using the seeded superadmin credentials:
-Email: superadmin@digitalmyhotels.in
-Password: ChangeMe123!</p>
-</li>
-<li>
-<p>Upon successful login, the system will detect that the account has is_super_admin set to true and will automatically route you to:
-https://app.digitalmyhotels.com/admin</p>
-</li>
-</ol>
-<p>Note: Do not attempt to visit https://admin.digitalmyhotels.com/login. That subdomain only hosts the FastAPI backend API. All web interface logins must go through https://app.digitalmyhotels.com/login.</p>
-<h2 id="5.-session-and-inactivity-verification" tabindex="-1">5. Session and Inactivity Verification</h2>
-<ol>
-<li>Token expiration is configured to 30 days (43200 minutes) and cookie lifetime is set to 90 days.</li>
-<li>Inactivity logouts are disabled by default.</li>
-<li>If the backend service restarts or experiences temporary downtime, the user session will be preserved in localStorage and the user will not be redirected to the login screen.</li>
-<li>Users remain logged in until they explicitly click the Log Out button in the navigation header or sidebar.</li>
-</ol>
-<h2 id="6.-helpful-maintenance-commands" tabindex="-1">6. Helpful Maintenance Commands</h2>
-<p>View live backend logs:</p>
-<pre class='hljs'><code><div>journalctl -u digitalmyhotels -f -n 100
-</div></code></pre>
-<p>Check backend systemd service definition:</p>
-<pre class='hljs'><code><div><span class="hljs-built_in">cat</span> /etc/systemd/system/digitalmyhotels.service
-</div></code></pre>
-<p>Inspect local database tables using PostgreSQL client:</p>
-<pre class='hljs'><code><div><span class="hljs-built_in">sudo</span> -u postgres psql -d digitalmyhotel -c <span class="hljs-string">&quot;SELECT id, email, is_super_admin, is_active FROM users;&quot;</span>
-</div></code></pre>
 
-    </div>
+# CRITICAL: Export .env.production BEFORE `npm run build` so next.config.ts bakes
+# `API_PROXY_TARGET=http://127.0.0.1:4050` into .next/routes-manifest.json!
+set -a
+source .env.production
+set +a
+
+npm run build
+</code></pre>
+<p>Verify baked proxy target inside <code>.next/routes-manifest.json</code> (must show <code>http://127.0.0.1:4050</code>, NOT <code>8001</code>!):</p>
+<pre><code class="language-bash">grep -o &quot;http://127.0.0.1:[0-9]*&quot; .next/routes-manifest.json | head -n 5
+</code></pre>
+<h3 id="63-configure-pm2-varwwwdigitalmyhotelsfrontendecosystemconfigcjs">6.3 Configure PM2 (<code>/var/www/digitalmyhotels/frontend/ecosystem.config.cjs</code>)</h3>
+<p>Using <code>.cjs</code> avoids ESM <code>require</code>/<code>module.exports</code> issues if Node resolves module format cleanly:</p>
+<pre><code class="language-javascript">module.exports = {
+  apps: [
+    {
+      name: &quot;digitalmyhotels-web&quot;,
+      cwd: &quot;/var/www/digitalmyhotels/frontend&quot;,
+      script: &quot;node_modules/.bin/next&quot;,
+      args: &quot;start -p 4000 -H 127.0.0.1&quot;,
+      instances: 1,
+      exec_mode: &quot;fork&quot;,
+      autorestart: true,
+      max_memory_restart: &quot;768M&quot;,
+      env: {
+        NODE_ENV: &quot;production&quot;,
+        PORT: 4000,
+        NEXT_PUBLIC_API_URL: &quot;&quot;,
+        API_PROXY_TARGET: &quot;http://127.0.0.1:4050&quot;,
+        NEXT_PUBLIC_ENABLE_IDLE_LOGOUT: &quot;false&quot;,
+      },
+    },
+  ],
+};
+</code></pre>
+<p>Start &amp; persist PM2:</p>
+<pre><code class="language-bash">cd /var/www/digitalmyhotels/frontend
+pm2 start ecosystem.config.cjs
+pm2 save
+pm2 startup   # Run the printed `sudo env PATH=...` command if not already enabled
+</code></pre>
+<p>Verify the Next.js -&gt; FastAPI handshake locally BEFORE touching Nginx:</p>
+<pre><code class="language-bash"># 1. Tests `next.config.ts` build-time rewrite proxy (/health -&gt; 127.0.0.1:4050/health)
+curl -i http://127.0.0.1:4000/health
+
+# 2. Tests Next.js custom auth Route Handler (/api/v1/auth/login -&gt; 127.0.0.1:4050)
+curl -i -X POST http://127.0.0.1:4000/api/v1/auth/login \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;email&quot;:&quot;handshake-check@example.com&quot;,&quot;password&quot;:&quot;test&quot;}'
+</code></pre>
+<ul>
+<li><strong>If <code>/health</code> returns <code>500</code> or connection refused on <code>8001</code>:</strong> <code>.next</code> was built without <code>API_PROXY_TARGET=http://127.0.0.1:4050</code>. Re-run Step 6.2 and <code>pm2 restart digitalmyhotels-web --update-env</code>.</li>
+<li><strong>If <code>/api/v1/auth/login</code> returns <code>503 backend_unavailable</code>:</strong> PM2 does not have <code>API_PROXY_TARGET=http://127.0.0.1:4050</code> in runtime <code>env</code>, or <code>digitalmyhotels-api</code> service is down.</li>
+<li><strong>If <code>/api/v1/auth/login</code> returns <code>401</code> JSON (<code>{"error":{"code":"invalid_credentials",...}}</code>):</strong> <strong>Backend handshake is 100% working!</strong></li>
+</ul>
+<hr />
+<h2 id="7-nginx-reverse-proxy-ssl-configuration">7. Nginx Reverse Proxy &amp; SSL Configuration</h2>
+<p>Create <code>/etc/nginx/sites-available/digitalmyhotels.conf</code>:</p>
+<pre><code class="language-nginx"># Main Hotel Staff &amp; Super Admin Frontend (all browser traffic goes here)
+server {
+    listen 80;
+    server_name app.digitalmyhotels.com;
+
+    # Allow Aadhaar front/back, staff selfie, logo, gallery, and receipt uploads up to 25 MB
+    client_max_body_size 25M;
+
+    # Unbuffered SSE stream for DMH Intelligence AI Concierge
+    location = /api/v1/assistant/stream {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 120s;
+        chunked_transfer_encoding on;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection &quot;upgrade&quot;;
+        proxy_read_timeout 60s;
+    }
+}
+
+# Direct API vhost (optional — used for direct health monitoring or external API checks)
+server {
+    listen 80;
+    server_name admin.digitalmyhotels.com;
+
+    client_max_body_size 25M;
+
+    location / {
+        proxy_pass http://127.0.0.1:4050;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+    }
+}
+</code></pre>
+<p>Enable config &amp; issue free TLS certificates with Certbot:</p>
+<pre><code class="language-bash">sudo ln -sf /etc/nginx/sites-available/digitalmyhotels.conf /etc/nginx/sites-enabled/digitalmyhotels.conf
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+
+sudo certbot --nginx -d app.digitalmyhotels.com -d admin.digitalmyhotels.com
+</code></pre>
+<p><em>(If <code>app.digitalmyhotels.com</code> is the only DNS A-record pointed at this VPS, omit <code>-d admin.digitalmyhotels.com</code> and remove the second <code>server {}</code> block.)</em></p>
+<p>Final public end-to-end verification:</p>
+<pre><code class="language-bash">curl -i https://app.digitalmyhotels.com/health
+curl -i https://app.digitalmyhotels.com/health/db
+</code></pre>
+<hr />
+<h2 id="8-troubleshooting-existing-broken-handshake-checklist">8. Troubleshooting Existing Broken Handshake (Checklist)</h2>
+<blockquote>
+<p><strong>Already Cloned an Earlier Version?</strong> Run <code>git pull origin master</code> BEFORE rebuilding. Recent commits fixed runtime <code>getBackendOrigin()</code> + dual-channel <code>dmh_refresh</code> cookie/token handling across <code>/api/v1/auth/{login,refresh,logout}</code> and <code>/api/v1/assistant/stream</code>, trusted loopback <code>X-Forwarded-For</code> headers in FastAPI <code>auth.py</code> (preventing VPS users from sharing a single <code>127.0.0.1</code> rate-limit bucket), disabled Render-only keepalive pings when <code>BACKEND_PUBLIC_URL</code> is blank, standardized 20-row pagination across partner/admin tables, and added active subscription details on <code>/plan</code> plus <code>GROQ_FAST_FALLBACK_MODEL=llama-3.1-8b-instant</code>.</p>
+</blockquote>
+<p>Run these checks on the VPS in order whenever login/API fails:</p>
+<ol>
+<li><strong>Check both services are listening on expected ports:</strong>
+   <code>bash
+   ss -tulpn | grep -E '4000|4050|5432'</code>
+   Expected: <code>127.0.0.1:4050</code> (<code>uvicorn</code>), <code>127.0.0.1:4000</code> (<code>next-server</code>), <code>127.0.0.1:5432</code> (<code>postgres</code>).</li>
+<li><strong>Check <code>frontend/.next/routes-manifest.json</code> did not bake <code>:8001</code>:</strong>
+   <code>bash
+   grep -o "http://127.0.0.1:[0-9]*" /var/www/digitalmyhotels/frontend/.next/routes-manifest.json | head -n 5</code>
+   If it prints <code>8001</code>, rebuild <code>frontend</code> with <code>API_PROXY_TARGET=http://127.0.0.1:4050</code> exported!</li>
+<li><strong>Check <code>NEXT_PUBLIC_API_URL</code> wasn't baked into client bundle:</strong>
+   If browser DevTools Network tab shows requests going to <code>https://admin.digitalmyhotels.com/api/...</code> instead of <code>https://app.digitalmyhotels.com/api/...</code>, clear <code>NEXT_PUBLIC_API_URL</code> in <code>frontend/.env.production</code> and rebuild <code>frontend</code>.</li>
+<li><strong>Check PM2 runtime env:</strong>
+   <code>bash
+   pm2 env 0 | grep -E "API_PROXY_TARGET|NODE_ENV|NEXT_PUBLIC_API_URL"</code>
+   Must show <code>API_PROXY_TARGET: http://127.0.0.1:4050</code>.</li>
+<li><strong>Check Backend startup logs (OpenCV / Secrets / Migrations):</strong>
+   <code>bash
+   sudo journalctl -u digitalmyhotels-api -n 100 --no-pager</code></li>
+<li><code>libGL.so.1</code> error → <code>sudo apt install -y libgl1 libglib2.0-0</code></li>
+<li><code>SECRET_KEY is set to the development default</code> → fix <code>backend/.env</code></li>
+<li><code>UndefinedTableError</code> or column errors → run <code>alembic upgrade head</code></li>
+<li><strong>Check Nginx config conflict (Hostinger CloudPanel):</strong>
+   In CloudPanel, a site vhost often routes <code>/</code> to static HTML or wrong port unless updated via CloudPanel Vhost Editor. Make sure CloudPanel's vhost proxies <code>app.digitalmyhotels.com/</code> to <code>http://127.0.0.1:4000</code> and does NOT intercept <code>/api/</code> with a static directory rule!</li>
+<li><strong>Check HTTPS + <code>X-Forwarded-For</code> &amp; DMH Intelligence SSE stream:</strong>
+   Ensure Nginx sets <code>X-Real-IP</code>, <code>X-Forwarded-For</code>, and <code>X-Forwarded-Proto $scheme</code>, and that Certbot TLS is enabled (<code>NODE_ENV=production</code> marks <code>dmh_refresh</code> cookies <code>Secure</code>). For AI Concierge errors, confirm <code>GROQ_API_KEY</code> and <code>GROQ_FAST_FALLBACK_MODEL=llama-3.1-8b-instant</code> are in <code>backend/.env</code> and Nginx disables buffering on <code>location = /api/v1/assistant/stream</code>.</li>
+</ol>
+<hr />
+<h2 id="9-routine-deployment-update-procedure">9. Routine Deployment / Update Procedure</h2>
+<pre><code class="language-bash">cd /var/www/digitalmyhotels
+git pull origin master
+
+# 1. Backend deps + DB migrations + restart
+cd backend
+source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+sudo systemctl restart digitalmyhotels-api
+
+# 2. Frontend deps + rebuild with .env.production + PM2 reload
+cd ../frontend
+npm install
+set -a &amp;&amp; source .env.production &amp;&amp; set +a
+npm run build
+pm2 reload digitalmyhotels-web --update-env
+</code></pre>
 </body>
 </html>

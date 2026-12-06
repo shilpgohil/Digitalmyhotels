@@ -10,10 +10,17 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-const BACKEND = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8001").replace(/\/$/, "");
-const COOKIE_NAME = "dmh_refresh";
-const COOKIE_PATH = "/api/v1/auth";
-const MAX_AGE_SEC = 90 * 24 * 3600; // 90 days
+import {
+  extractRefreshTokenFromResponse,
+  getBackendOrigin,
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_PATH,
+  REFRESH_MAX_AGE_SEC,
+} from "@/lib/auth/server-proxy";
+
+const COOKIE_NAME = REFRESH_COOKIE_NAME;
+const COOKIE_PATH = REFRESH_COOKIE_PATH;
+const MAX_AGE_SEC = REFRESH_MAX_AGE_SEC;
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let body: unknown;
@@ -23,11 +30,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: { code: "bad_request", message: "Invalid JSON" } }, { status: 400 });
   }
 
+  const proxyHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const xff = req.headers.get("x-forwarded-for");
+  const xri = req.headers.get("x-real-ip");
+  const ua = req.headers.get("user-agent");
+  if (xff) proxyHeaders["x-forwarded-for"] = xff;
+  if (xri) proxyHeaders["x-real-ip"] = xri;
+  if (ua) proxyHeaders["user-agent"] = ua;
+
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${BACKEND}/api/v1/auth/login`, {
+    backendRes = await fetch(`${getBackendOrigin()}/api/v1/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: proxyHeaders,
       body: JSON.stringify(body),
       cache: "no-store",
     });
@@ -38,16 +55,27 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const responseBody: unknown = await backendRes.json();
+  const rawText = await backendRes.text();
+  let responseBody: unknown = {};
+  if (rawText) {
+    try {
+      responseBody = JSON.parse(rawText) as unknown;
+    } catch {
+      responseBody = {
+        error: {
+          code: "invalid_backend_response",
+          message: "Unexpected response from authentication server.",
+        },
+      };
+    }
+  }
 
   if (!backendRes.ok) {
     return NextResponse.json(responseBody, { status: backendRes.status });
   }
 
   // Extract the refresh token the backend set and re-issue it for our domain.
-  const setCookieHeader = backendRes.headers.get("set-cookie") ?? "";
-  const tokenMatch = setCookieHeader.match(new RegExp(`${COOKIE_NAME}=([^;]+)`));
-  const refreshToken = tokenMatch?.[1];
+  const refreshToken = extractRefreshTokenFromResponse(backendRes, responseBody);
 
   const res = NextResponse.json(responseBody, { status: 200 });
 

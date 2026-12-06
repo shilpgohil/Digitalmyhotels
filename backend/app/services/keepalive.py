@@ -30,10 +30,18 @@ async def self_ping_loop() -> None:
     from app.core.config import get_settings
 
     settings = get_settings()
+    # Only fall back to the Render hostname when actually running on Render
+    # (which injects RENDER=true); self-hosted VPS deploys stay silent unless
+    # BACKEND_PUBLIC_URL / RENDER_EXTERNAL_URL is explicitly configured.
+    render_fallback = (
+        "https://digitalmyhotels-api-sg.onrender.com"
+        if settings.is_production and os.environ.get("RENDER")
+        else ""
+    )
     base_url = (
         os.environ.get("RENDER_EXTERNAL_URL")
         or os.environ.get("BACKEND_PUBLIC_URL")
-        or ("https://digitalmyhotels-api-sg.onrender.com" if settings.is_production else "")
+        or render_fallback
     ).rstrip("/")
     if not base_url:
         return  # not on Render / production — nothing to keep alive

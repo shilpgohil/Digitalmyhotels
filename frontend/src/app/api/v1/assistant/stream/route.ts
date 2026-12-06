@@ -9,11 +9,11 @@
 
 import type { NextRequest } from "next/server";
 
+import { getBackendOrigin } from "@/lib/auth/server-proxy";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-const BACKEND = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8001").replace(/\/$/, "");
 
 export async function POST(req: NextRequest): Promise<Response> {
   const authHeader = req.headers.get("authorization") ?? "";
@@ -24,12 +24,18 @@ export async function POST(req: NextRequest): Promise<Response> {
     "Content-Type": "application/json",
     Accept: "text/event-stream",
   };
+  const xff = req.headers.get("x-forwarded-for");
+  const xri = req.headers.get("x-real-ip");
+  const ua = req.headers.get("user-agent");
   if (authHeader) headers.Authorization = authHeader;
   if (hotelHeader) headers["X-Hotel-Id"] = hotelHeader;
+  if (xff) headers["x-forwarded-for"] = xff;
+  if (xri) headers["x-real-ip"] = xri;
+  if (ua) headers["user-agent"] = ua;
 
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${BACKEND}/api/v1/assistant/stream`, {
+    backendRes = await fetch(`${getBackendOrigin()}/api/v1/assistant/stream`, {
       method: "POST",
       headers,
       body: bodyText,

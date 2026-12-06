@@ -92,7 +92,7 @@ async def login(
     settings = get_settings()
     from app.core.rate_limit import check_login_rate
 
-    check_login_rate(request.client.host if request.client else body.email)
+    check_login_rate(_client_ip(request) or body.email)
     user = await auth_service.authenticate_user(db, body.email, body.password)
 
     # After authentication, check hotel suspension so the login page can show
@@ -125,7 +125,7 @@ async def login(
         user,
         hotel_id=body.hotel_id,
         user_agent=request.headers.get("user-agent"),
-        ip_address=request.client.host if request.client else None,
+        ip_address=_client_ip(request),
     )
     memberships = await auth_service.get_user_memberships(db, user.id)
     await write_audit(
@@ -136,7 +136,7 @@ async def login(
         actor_id=user.id,
         hotel_id=body.hotel_id,
         correlation_id=getattr(request.state, "correlation_id", None),
-        ip_address=request.client.host if request.client else None,
+        ip_address=_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
     _set_refresh_cookie(response, refresh)
@@ -176,7 +176,7 @@ async def refresh(
         db,
         raw,
         user_agent=request.headers.get("user-agent"),
-        ip_address=request.client.host if request.client else None,
+        ip_address=_client_ip(request),
     )
     memberships = await auth_service.get_user_memberships(db, user.id)
     _set_refresh_cookie(response, new_refresh)
@@ -222,7 +222,7 @@ async def password_reset_request(
 ) -> MessageOut:
     from app.core.rate_limit import check_login_rate
 
-    check_login_rate(request.client.host if request.client else str(body.email))
+    check_login_rate(_client_ip(request) or str(body.email))
     await auth_service.request_password_reset(db, str(body.email))
     # Always the same response — never reveal whether the email exists.
     return MessageOut(message="If the email is registered, a reset token has been sent.")
@@ -242,7 +242,7 @@ async def password_reset_request_admin(
     from app.core.rate_limit import check_login_rate
     from app.services.password_requests import create_request
 
-    check_login_rate(request.client.host if request.client else body.identifier)
+    check_login_rate(_client_ip(request) or body.identifier)
     res = await create_request(db, body.identifier, raise_if_not_found=True)
     if not res.found:
         raise NotFoundError(
@@ -287,6 +287,28 @@ async def change_password(
 ) -> MessageOut:
     await auth_service.change_password(db, user, body.current_password, body.new_password)
     return MessageOut(message="Password changed")
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _client_ip(request: Request) -> str | None:
+    """Resolve real client IP when proxied over local loopback (Next.js BFF / Nginx).
+
+    Only honors X-Forwarded-For / X-Real-IP when the immediate TCP peer is a
+    loopback address so remote callers cannot spoof rate-limit keys.
+    """
+    direct = request.client.host if request.client else None
+    if direct and direct in _LOOPBACK_HOSTS:
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            first = xff.split(",")[0].strip()
+            if first:
+                return first
+        xri = request.headers.get("x-real-ip")
+        if xri and xri.strip():
+            return xri.strip()
+    return direct
 
 
 async def _load_hotel_metadata(

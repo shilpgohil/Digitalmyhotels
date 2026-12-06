@@ -15,19 +15,20 @@
  *   → this route re-issues the cookie for THIS domain → browser
  */
 
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
+import {
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_PATH,
+  REFRESH_MAX_AGE_SEC,
+  extractRefreshForward,
+  extractRefreshTokenFromResponse,
+  getBackendOrigin,
+} from "@/lib/auth/server-proxy";
 
-const BACKEND = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8001").replace(/\/$/, "");
-const COOKIE_NAME = "dmh_refresh";
-const COOKIE_PATH = "/api/v1/auth";
-const MAX_AGE_SEC = 90 * 24 * 3600; // 90 days
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const forward = await extractRefreshForward(req);
 
-export async function POST(): Promise<NextResponse> {
-  const jar = await cookies();
-  const raw = jar.get(COOKIE_NAME)?.value;
-
-  if (!raw) {
+  if (!forward.hasToken) {
     return NextResponse.json(
       { error: { code: "missing_refresh", message: "Missing refresh token" } },
       { status: 401 },
@@ -36,9 +37,10 @@ export async function POST(): Promise<NextResponse> {
 
   let backendRes: Response;
   try {
-    backendRes = await fetch(`${BACKEND}/api/v1/auth/refresh`, {
+    backendRes = await fetch(`${getBackendOrigin()}/api/v1/auth/refresh`, {
       method: "POST",
-      headers: { Cookie: `${COOKIE_NAME}=${raw}` },
+      headers: forward.headers,
+      ...(forward.body ? { body: forward.body } : {}),
       cache: "no-store",
     });
   } catch {
@@ -48,27 +50,40 @@ export async function POST(): Promise<NextResponse> {
     );
   }
 
-  const body: unknown = await backendRes.json();
-
-  if (!backendRes.ok) {
-    return NextResponse.json(body, { status: backendRes.status });
+  let body: unknown;
+  try {
+    body = await backendRes.json();
+  } catch {
+    return NextResponse.json(
+      {
+        error: {
+          code: "invalid_backend_response",
+          message: `Backend returned non-JSON response (${backendRes.status})`,
+        },
+      },
+      { status: backendRes.ok ? 502 : backendRes.status },
+    );
   }
 
-  // Extract new refresh token value from the backend Set-Cookie header.
-  const setCookieHeader = backendRes.headers.get("set-cookie") ?? "";
-  const tokenMatch = setCookieHeader.match(new RegExp(`${COOKIE_NAME}=([^;]+)`));
-  const newToken = tokenMatch?.[1];
+  if (!backendRes.ok) {
+    const errRes = NextResponse.json(body, { status: backendRes.status });
+    if (backendRes.status === 401) {
+      errRes.cookies.delete({ name: REFRESH_COOKIE_NAME, path: REFRESH_COOKIE_PATH });
+    }
+    return errRes;
+  }
 
+  const newToken = extractRefreshTokenFromResponse(backendRes, body);
   const res = NextResponse.json(body, { status: 200 });
 
   if (newToken) {
     // Re-issue the cookie for the FRONTEND domain so it's always first-party.
-    res.cookies.set(COOKIE_NAME, newToken, {
+    res.cookies.set(REFRESH_COOKIE_NAME, newToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      path: COOKIE_PATH,
-      maxAge: MAX_AGE_SEC,
+      path: REFRESH_COOKIE_PATH,
+      maxAge: REFRESH_MAX_AGE_SEC,
     });
   }
 
