@@ -233,3 +233,191 @@ class TestMemoryAndDispatchGuards:
         assert text == "Hello owner"
         assert calls == ["model-a", "model-a", "model-b"]
         _ = httpx.HTTPError  # keep import checked cleanly
+
+    def test_stream_answer_rate_limit_plus_413_preserves_429(self, monkeypatch) -> None:
+        import asyncio
+        from types import SimpleNamespace
+
+        import pytest
+
+        from app.core.errors import AppError
+        from app.services.assistant import groq_client as gc
+
+        class _FakeStreamResp:
+            def __init__(self, status_code: int) -> None:
+                self.status_code = status_code
+                self.headers = {"retry-after": "0.01"}
+
+            async def __aenter__(self) -> "_FakeStreamResp":
+                return self
+
+            async def __aexit__(self, *args: object) -> None:
+                return None
+
+            async def aread(self) -> bytes:
+                return b"limit exceeded"
+
+        class _FakeHttp:
+            def stream(self, method: str, url: str, headers: dict, json: dict):  # type: ignore[no-untyped-def]
+                if json["model"] == "model-8b-instant":
+                    return _FakeStreamResp(413)
+                return _FakeStreamResp(429)
+
+        monkeypatch.setattr(
+            gc,
+            "get_settings",
+            lambda: SimpleNamespace(
+                groq_api_key="test-key",
+                groq_base_url="https://api.groq.com/openai/v1",
+                groq_model="model-a",
+                groq_fallback_model="model-b",
+                groq_fast_fallback_model="model-8b-instant",
+                groq_timeout_seconds=10.0,
+            ),
+        )
+        monkeypatch.setattr(gc, "_MAX_RETRY_AFTER_SECONDS", 0.01)
+        monkeypatch.setattr(gc, "_DEFAULT_RETRY_AFTER_SECONDS", 0.01)
+
+        async def _run() -> None:
+            client = GroqClient(http_client=_FakeHttp())  # type: ignore[arg-type]
+            async for _ in client.stream_answer(messages=[{"role": "user", "content": "hi"}]):
+                pass
+
+        with pytest.raises(AppError) as exc_info:
+            asyncio.run(_run())
+        assert exc_info.value.code == "assistant_rate_limited"
+        assert exc_info.value.status_code == 429
+
+    def test_stream_answer_compacts_and_retries_on_413_and_empty_stream_fallback(
+        self, monkeypatch
+    ) -> None:
+        import asyncio
+        from types import SimpleNamespace
+
+        from app.services.assistant import groq_client as gc
+
+        seen_payloads: list[dict] = []
+
+        class _FakeStreamResp:
+            def __init__(self, status_code: int, lines: list[str] | None = None) -> None:
+                self.status_code = status_code
+                self.headers = {}
+                self._lines = lines or []
+
+            async def __aenter__(self) -> "_FakeStreamResp":
+                return self
+
+            async def __aexit__(self, *args: object) -> None:
+                return None
+
+            async def aread(self) -> bytes:
+                return b"payload too large"
+
+            async def aiter_lines(self):  # type: ignore[no-untyped-def]
+                for ln in self._lines:
+                    yield ln
+
+        class _FakeHttp:
+            def __init__(self) -> None:
+                self.idx = 0
+
+            def stream(self, method: str, url: str, headers: dict, json: dict):  # type: ignore[no-untyped-def]
+                seen_payloads.append(json)
+                self.idx += 1
+                if self.idx == 1:
+                    # First model returns 200 with zero content delta (e.g. reasoning-only)
+                    return _FakeStreamResp(200, ["data: [DONE]"])
+                if self.idx == 2:
+                    # Second model hits 413 once, then succeeds after automatic compaction
+                    return _FakeStreamResp(413)
+                return _FakeStreamResp(
+                    200,
+                    ['data: {"choices": [{"delta": {"content": "Closing Rs. 1731"}}]}', "data: [DONE]"],
+                )
+
+        monkeypatch.setattr(
+            gc,
+            "get_settings",
+            lambda: SimpleNamespace(
+                groq_api_key="test-key",
+                groq_base_url="https://api.groq.com/openai/v1",
+                groq_model="model-a",
+                groq_fallback_model="model-b",
+                groq_fast_fallback_model="model-8b-instant",
+                groq_timeout_seconds=10.0,
+            ),
+        )
+
+        big_sys = "X" * 8000
+
+        async def _collect() -> str:
+            client = GroqClient(http_client=_FakeHttp())  # type: ignore[arg-type]
+            parts: list[str] = []
+            async for delta, _ in client.stream_answer(
+                messages=[
+                    {"role": "system", "content": big_sys},
+                    {"role": "user", "content": "Show daily closing"},
+                ]
+            ):
+                if delta:
+                    parts.append(delta)
+            return "".join(parts)
+
+        assert asyncio.run(_collect()) == "Closing Rs. 1731"
+        assert len(seen_payloads) == 3
+        assert len(seen_payloads[2]["messages"][0]["content"]) < 3100
+        assert seen_payloads[2]["max_tokens"] <= 600
+
+    def test_fallback_summary_and_round_skip_and_permissions(self) -> None:
+        from uuid import uuid4
+
+        from app.core.permissions import RoleCode
+        from app.core.tenant import TenantContext
+        from app.services.assistant.domain_agents import ToolExecResult
+        from app.services.assistant.fallback import (
+            format_tool_fallback_summary,
+            infer_fallback_tool,
+            needs_followup_round,
+        )
+
+        closing_res = ToolExecResult(
+            tool_name="ops_expenses_domain",
+            domain_label="Daily Closing",
+            json_text=(
+                '{"business_date":"2026-12-06","status":"open","total_revenue":"1731.00",'
+                '"cash_collected":"0.00","upi_collected":"1731.00","cash_balance":"0.00",'
+                '"total_expenses":"0.00","refunds_total":"0.00","dues_total":"35875.00",'
+                '"checkins_count":2,"checkouts_count":1,"current_guests_count":5}'
+            ),
+        )
+        assert not needs_followup_round(
+            "Show today's daily closing & cash balance", [closing_res]
+        )
+        assert needs_followup_round(
+            "Show available rooms tonight and today's arrivals", [closing_res]
+        )
+        summary = format_tool_fallback_summary(
+            [("ops_expenses_domain", closing_res)], []
+        )
+        assert "Rs. 1731.00" in summary
+        assert "Rs. 35875.00" in summary
+        assert "<br" not in summary
+
+        owner_full = TenantContext(
+            user_id=uuid4(),
+            is_super_admin=False,
+            hotel_id=uuid4(),
+            role=RoleCode.OWNER,
+            access_mode="full",
+        )
+        inferred = infer_fallback_tool("Show today's daily closing & cash balance", owner_full)
+        assert inferred == ("ops_expenses_domain", {"action": "daily_closing"})
+
+        rooms_only_tenant = TenantContext(
+            user_id=uuid4(),
+            is_super_admin=False,
+            hotel_id=uuid4(),
+            role=RoleCode.OWNER,
+            access_mode="checkin_only",
+        )
+        assert infer_fallback_tool("Show today's daily closing", rooms_only_tenant) is None

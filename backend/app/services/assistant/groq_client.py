@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -27,7 +28,7 @@ def get_groq_http_client() -> httpx.AsyncClient:
     if _SHARED_CLIENT is None or _SHARED_CLIENT.is_closed:
         settings = get_settings()
         _SHARED_CLIENT = httpx.AsyncClient(
-            timeout=httpx.Timeout(settings.groq_timeout_seconds, connect=10.0),
+            timeout=httpx.Timeout(min(settings.groq_timeout_seconds, 25.0), connect=8.0),
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=4),
         )
     return _SHARED_CLIENT
@@ -69,6 +70,29 @@ def _models_for(settings: Settings, *, include_fast: bool) -> list[str]:
         if cleaned and cleaned not in unique:
             unique.append(cleaned)
     return unique
+
+
+def _is_compact_model(model: str) -> bool:
+    low = model.lower()
+    return "8b" in low or "instant" in low or "7b" in low
+
+
+def _compact_messages_for_budget(
+    messages: list[dict[str, Any]], *, max_system_chars: int = 5000
+) -> list[dict[str, Any]]:
+    """Shrink system + older turns so smaller/faster fallback models never hit 413 TPM limits."""
+    system_msgs = [m for m in messages if m.get("role") == "system"]
+    other_msgs = [m for m in messages if m.get("role") != "system"]
+    compacted: list[dict[str, Any]] = []
+    if system_msgs:
+        sys_text = str(system_msgs[0].get("content") or "")
+        if len(sys_text) > max_system_chars:
+            sys_text = f"{sys_text[: max_system_chars - 18]}\n...[truncated]"
+        compacted.append({"role": "system", "content": sys_text})
+    if len(other_msgs) > 2:
+        other_msgs = other_msgs[-2:]
+    compacted.extend(other_msgs)
+    return compacted
 
 
 @dataclass
@@ -113,10 +137,14 @@ class GroqClient:
         settings = get_settings()
         url = f"{settings.groq_base_url.rstrip('/')}/chat/completions"
         models_to_try = _models_for(settings, include_fast=False)
+        deadline = time.monotonic() + 28.0
 
         last_err: Exception | None = None
         saw_rate_limit = False
+        saw_server_error = False
         for model in models_to_try:
+            if time.monotonic() >= deadline:
+                break
             payload: dict[str, Any] = {
                 "model": model,
                 "messages": messages,
@@ -129,6 +157,8 @@ class GroqClient:
                 payload["tool_choice"] = "auto"
 
             for attempt in range(2):
+                if time.monotonic() >= deadline:
+                    break
                 try:
                     resp = await self._client().post(url, headers=self._headers(), json=payload)
                 except httpx.TransportError as exc:
@@ -137,7 +167,7 @@ class GroqClient:
                         "Groq transport error on %s (attempt %s): %s", model, attempt + 1, exc
                     )
                     await _reset_shared_client_if_pool(self._http)
-                    if attempt == 0:
+                    if attempt == 0 and time.monotonic() + 0.5 < deadline:
                         await asyncio.sleep(0.35)
                         continue
                     break
@@ -161,12 +191,14 @@ class GroqClient:
                         "Please try again in a few seconds.",
                         status_code=429,
                     )
-                    if attempt == 0:
+                    if attempt == 0 and time.monotonic() + delay + 1.0 < deadline:
                         await asyncio.sleep(delay)
                         continue
                     break
 
                 if resp.status_code >= 400:
+                    if resp.status_code >= 500:
+                        saw_server_error = True
                     logger.error("Groq HTTP %s on %s: %s", resp.status_code, model, resp.text[:400])
                     last_err = AppError(
                         "assistant_upstream_error",
@@ -186,10 +218,21 @@ class GroqClient:
                     model_used=model,
                 )
 
-        if saw_rate_limit and isinstance(last_err, AppError):
-            raise last_err
-        if isinstance(last_err, AppError):
-            raise last_err
+        if saw_rate_limit:
+            raise AppError(
+                "assistant_rate_limited",
+                "AI service is momentarily busy due to high usage. "
+                "Please try again in a few seconds.",
+                status_code=429,
+            )
+        if saw_server_error or isinstance(last_err, AppError):
+            if isinstance(last_err, AppError):
+                raise last_err
+            raise AppError(
+                "assistant_upstream_error",
+                "Could not reach DMH Intelligence right now. Please try again.",
+                status_code=502,
+            )
         raise AppError(
             "assistant_unavailable",
             "DMH Intelligence is temporarily unavailable.",
@@ -208,19 +251,32 @@ class GroqClient:
         settings = get_settings()
         url = f"{settings.groq_base_url.rstrip('/')}/chat/completions"
         models_to_try = _models_for(settings, include_fast=True)
+        deadline = time.monotonic() + 30.0
 
         saw_rate_limit = False
+        saw_server_error = False
         last_status: int | None = None
 
         for model in models_to_try:
-            payload: dict[str, Any] = {
-                "model": model,
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-                "stream": True,
-            }
+            if time.monotonic() >= deadline:
+                break
+            active_messages = (
+                _compact_messages_for_budget(messages, max_system_chars=5000)
+                if _is_compact_model(model)
+                else messages
+            )
+            active_max_tokens = min(max_tokens, 800) if _is_compact_model(model) else max_tokens
+
             for attempt in range(2):
+                if time.monotonic() >= deadline:
+                    break
+                payload: dict[str, Any] = {
+                    "model": model,
+                    "messages": active_messages,
+                    "temperature": temperature,
+                    "max_tokens": active_max_tokens,
+                    "stream": True,
+                }
                 try:
                     async with self._client().stream(
                         "POST", url, headers=self._headers(), json=payload
@@ -235,12 +291,30 @@ class GroqClient:
                                 attempt + 1,
                                 delay,
                             )
-                            if attempt == 0:
+                            if attempt == 0 and time.monotonic() + delay + 1.0 < deadline:
                                 await asyncio.sleep(delay)
+                                continue
+                            break
+                        if resp.status_code == 413:
+                            last_status = 413
+                            raw = await resp.aread()
+                            logger.warning(
+                                "Groq stream 413 on %s (attempt %s): %s",
+                                model,
+                                attempt + 1,
+                                raw[:300],
+                            )
+                            if attempt == 0:
+                                active_messages = _compact_messages_for_budget(
+                                    active_messages, max_system_chars=3000
+                                )
+                                active_max_tokens = min(active_max_tokens, 600)
                                 continue
                             break
                         if resp.status_code >= 400:
                             last_status = resp.status_code
+                            if resp.status_code >= 500:
+                                saw_server_error = True
                             raw = await resp.aread()
                             logger.error(
                                 "Groq stream %s on %s: %s",
@@ -251,6 +325,8 @@ class GroqClient:
                             break
 
                         tokens_total = 0
+                        yielded_any = False
+                        stream_err = False
                         async for raw_line in resp.aiter_lines():
                             if is_disconnected is not None and await is_disconnected():
                                 return
@@ -259,12 +335,20 @@ class GroqClient:
                                 continue
                             data_str = line[5:].strip()
                             if data_str == "[DONE]":
-                                yield ("", tokens_total)
-                                return
+                                break
                             try:
                                 chunk = json.loads(data_str)
                             except json.JSONDecodeError:
                                 continue
+                            if chunk.get("error"):
+                                err_msg = str((chunk.get("error") or {}).get("message") or "")
+                                logger.warning("Groq mid-stream error on %s: %s", model, err_msg)
+                                if "rate" in err_msg.lower() or "429" in err_msg:
+                                    saw_rate_limit = True
+                                else:
+                                    saw_server_error = True
+                                stream_err = True
+                                break
                             x_groq = chunk.get("x_groq") or {}
                             usage = chunk.get("usage") or x_groq.get("usage") or {}
                             if usage.get("total_tokens"):
@@ -274,9 +358,18 @@ class GroqClient:
                                 continue
                             delta = (choices[0].get("delta") or {}).get("content")
                             if delta:
+                                yielded_any = True
                                 yield (delta, 0)
-                        yield ("", tokens_total)
-                        return
+
+                        if yielded_any:
+                            yield ("", tokens_total)
+                            return
+                        if not stream_err:
+                            logger.warning(
+                                "Groq stream completed with empty content on %s; trying fallback.",
+                                model,
+                            )
+                        break
                 except httpx.TransportError as exc:
                     logger.warning(
                         "Groq stream transport error on %s (attempt %s): %s",
@@ -285,7 +378,7 @@ class GroqClient:
                         exc,
                     )
                     await _reset_shared_client_if_pool(self._http)
-                    if attempt == 0:
+                    if attempt == 0 and time.monotonic() + 0.5 < deadline:
                         await asyncio.sleep(0.35)
                         continue
                     break
@@ -293,20 +386,26 @@ class GroqClient:
                     logger.warning("Groq stream network error on %s: %s", model, exc)
                     break
 
-        if saw_rate_limit and last_status == 429:
+        if saw_rate_limit:
             raise AppError(
                 "assistant_rate_limited",
                 "AI service is momentarily busy due to high usage. Please retry in a few seconds.",
                 status_code=429,
             )
-        if last_status and last_status >= 500:
+        if saw_server_error or (last_status is not None and last_status >= 500):
             raise AppError(
                 "assistant_upstream_error",
                 "AI provider returned a temporary server error. Please try again.",
                 status_code=502,
             )
+        if last_status == 413:
+            raise AppError(
+                "assistant_payload_too_large",
+                "Too much data was requested at once. Please narrow your date range or question.",
+                status_code=413,
+            )
         raise AppError(
             "assistant_unavailable",
-            "DMH Intelligence stream could not be established.",
+            "Unable to reach DMH Intelligence right now. Please try again.",
             status_code=503,
         )

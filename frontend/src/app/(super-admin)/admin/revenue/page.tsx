@@ -22,7 +22,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -352,6 +352,7 @@ export default function AdminBillingHistoryPage() {
     },
     staleTime: 30_000,
     retry: 1,
+    placeholderData: keepPreviousData,
   });
 
   const data       = query.data;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarDays, CalendarRange, Download, ListChecks, Paperclip, Plus, Wallet, X as XIcon } from "lucide-react";
 import { fmtApiDate, fmtINR, localToday } from "@/lib/formatting";
@@ -148,13 +148,15 @@ function ExpensesContent() {
         `/api/v1/expenses?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${filterQs ? `&${filterQs}` : ""}`,
       ),
     enabled: !!activeHotelId,
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
-    const total = expenses.data?.total ?? 0;
+    if (expenses.data === undefined) return;
+    const total = expenses.data.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
     if (page > totalPages) setPage(totalPages);
-  }, [expenses.data?.total, page]);
+  }, [expenses.data, page]);
   const recurring = useQuery({
     queryKey: ["recurring", activeHotelId],
     queryFn: () => api<RecurringExpenseOut[]>("/api/v1/expenses/recurring"),

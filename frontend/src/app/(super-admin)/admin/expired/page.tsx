@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { fmtApiDate } from "@/lib/formatting";
@@ -56,6 +56,7 @@ function ExpiredContent() {
     },
     staleTime: 30_000,
     retry: 1,
+    placeholderData: keepPreviousData,
   });
 
   /** Days from today until expiry — positive = still active, ≤0 = lapsed. */

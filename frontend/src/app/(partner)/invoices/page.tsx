@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileText, MessageCircle, Printer, Share2 } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
@@ -98,13 +98,15 @@ function InvoicesContent() {
         `/api/v1/invoices?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${bookingParam ? `&booking_id=${bookingParam}` : ""}`,
       ),
     enabled: !!activeHotelId,
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
-    const total = invoices.data?.total ?? 0;
+    if (invoices.data === undefined) return;
+    const total = invoices.data.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
     if (page > totalPages) setPage(totalPages);
-  }, [invoices.data?.total, page]);
+  }, [invoices.data, page]);
 
   const hotel = useQuery({
     queryKey: ["hotel", activeHotelId],

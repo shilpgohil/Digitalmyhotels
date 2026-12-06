@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarX2, Check, X } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
@@ -51,13 +51,15 @@ function LeavesContent() {
         `/api/v1/staff/leaves?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${status !== "all" ? `&status=${status}` : ""}`,
       ),
     enabled: !!activeHotelId,
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
-    const total = leaves.data?.total ?? 0;
+    if (leaves.data === undefined) return;
+    const total = leaves.data.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
     if (page > totalPages) setPage(totalPages);
-  }, [leaves.data?.total, page]);
+  }, [leaves.data, page]);
 
   const decideMutation = useMutation({
     mutationFn: ({

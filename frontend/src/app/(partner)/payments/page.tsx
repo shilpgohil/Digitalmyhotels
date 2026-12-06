@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Download, Receipt, Search, Wallet, X } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
@@ -219,6 +219,7 @@ function PaymentsContent() {
         `/api/v1/payments/billing-history?limit=${BILLING_PAGE_SIZE}&offset=${billingPage * BILLING_PAGE_SIZE}${billingQs}`,
       ),
     enabled: !!activeHotelId,
+    placeholderData: keepPreviousData,
   });
 
   const exportCsv = async () => {
@@ -272,6 +273,7 @@ function PaymentsContent() {
         `/api/v1/payments?limit=${DEFAULT_PAGE_SIZE}&offset=${(txPage - 1) * DEFAULT_PAGE_SIZE}${bookingId ? `&booking_id=${bookingId}` : ""}`,
       ),
     enabled: !!activeHotelId,
+    placeholderData: keepPreviousData,
   });
 
   const charges = useQuery({

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { fmtApiDate, fmtINR } from "@/lib/formatting";
@@ -832,6 +832,7 @@ function CompletedBookingsContent() {
       ),
     enabled: !!activeHotelId,
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 
   // When the active tab has 0 matching rows, check the sibling tab

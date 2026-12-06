@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, ExternalLink, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { PartnerHeader } from "@/components/layout/partner-header";
@@ -93,6 +93,7 @@ function NotificationsContent() {
         `/api/v1/notifications?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${filterQs}`,
       ),
     enabled: !!activeHotelId,
+    placeholderData: keepPreviousData,
     refetchInterval: 12_000,
     refetchOnWindowFocus: true,
   });

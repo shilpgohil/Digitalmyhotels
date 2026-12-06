@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download, Pencil } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { Button } from "@/components/ui/button";
@@ -78,6 +78,7 @@ function HistoryContent() {
         `/api/v1/staff/attendance/history?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}&${qs}`,
       ),
     enabled: !!activeHotelId && !!fromDate && !!toDate,
+    placeholderData: keepPreviousData,
   });
 
   const exportCsv = async () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ScrollText } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { Input } from "@/components/ui/input";
@@ -54,13 +54,15 @@ function AuditContent() {
         `/api/v1/audit-logs?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${action ? `&action=${encodeURIComponent(action)}` : ""}`,
       ),
     enabled: !!activeHotelId && can(PERMISSIONS.auditView),
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
-    const total = logs.data?.total ?? 0;
+    if (logs.data === undefined) return;
+    const total = logs.data.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
     if (page > totalPages) setPage(totalPages);
-  }, [logs.data?.total, page]);
+  }, [logs.data, page]);
 
   if (!can(PERMISSIONS.auditView)) {
     return (
