@@ -11,6 +11,7 @@ import { InlineSpinner } from "@/components/ui/inline-spinner";
 import { useAuth } from "@/lib/auth/auth-context";
 import { ApiError } from "@/lib/api/client";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
+import { StandaloneScrollShell } from "@/components/layout/standalone-scroll-shell";
 import { AUTH_RETURN_KEY } from "@/components/auth/require-auth";
 
 const loginSchema = z.object({
@@ -95,11 +96,10 @@ export default function LoginPage() {
   const submitting = form.formState.isSubmitting;
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-stone-100 via-white to-amber-50/40 px-4">
-      {/* Locale switcher — top-right */}
-      <div className="absolute right-4 top-4">
-        <LocaleSwitcher />
-      </div>
+    <StandaloneScrollShell
+      topRight={<LocaleSwitcher />}
+      contentClassName="flex max-w-[400px] flex-col items-center"
+    >
 
       {/* DMH brand logo above card */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -113,7 +113,7 @@ export default function LoginPage() {
       />
 
       {/* Login card */}
-      <div className="w-full max-w-[400px] rounded-2xl bg-white/90 px-8 py-10 shadow-elevated [backdrop-filter:blur(20px)_saturate(160%)] ring-1 ring-foreground/5">
+      <div className="w-full rounded-2xl bg-white/90 px-6 py-8 sm:px-8 sm:py-10 shadow-elevated [backdrop-filter:blur(20px)_saturate(160%)] ring-1 ring-foreground/5">
         {/* Heading */}
         <div className="mb-7 text-center">
           <h1 className="font-display text-2xl font-bold text-foreground">
@@ -228,6 +228,6 @@ export default function LoginPage() {
       <p className="mt-6 text-xs text-muted-foreground text-center">
         © {new Date().getFullYear()} DigitalMyHotels — Digital Hotels &amp; Restaurants
       </p>
-    </div>
+    </StandaloneScrollShell>
   );
 }

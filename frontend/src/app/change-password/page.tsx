@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
+import { StandaloneScrollShell } from "@/components/layout/standalone-scroll-shell";
 import { FullPageSpinner } from "@/components/feedback/full-page-spinner";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { setCachedUser } from "@/lib/auth/session";
@@ -52,9 +53,8 @@ function ChangePasswordForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-stone-100 via-white to-amber-50/40 px-6">
-      <div className="w-full max-w-sm">
-        <h1 className="font-display text-2xl text-foreground">
+    <StandaloneScrollShell contentClassName="max-w-sm">
+      <h1 className="font-display text-2xl text-foreground">
           {isFirstTimeReset ? t("tempPasswordWelcome") : t("changePasswordTitle")}
         </h1>
         {isFirstTimeReset ? (
@@ -114,8 +114,7 @@ function ChangePasswordForm() {
             </Button>
           )}
         </div>
-      </div>
-    </div>
+    </StandaloneScrollShell>
   );
 }
 

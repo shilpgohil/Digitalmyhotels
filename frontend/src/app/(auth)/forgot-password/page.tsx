@@ -17,6 +17,7 @@ import { KeyRound, Send, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StandaloneScrollShell } from "@/components/layout/standalone-scroll-shell";
 import { apiFetch, ApiError } from "@/lib/api/client";
 
 interface ResetResponse {
@@ -33,6 +34,7 @@ export default function ForgotPasswordPage() {
   const [resetResult, setResetResult] = useState<ResetResponse | null>(null);
 
   const submit = async () => {
+    if (busy || identifier.trim().length < 3) return;
     setBusy(true);
     try {
       const res = await apiFetch<ResetResponse>(
@@ -57,81 +59,84 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-stone-100 via-white to-amber-50/40 px-6">
-      <div className="w-full max-w-md">
-        <h1 className="font-display text-2xl text-foreground">{t("resetTitle")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("hierarchicalResetIntro")}</p>
+    <StandaloneScrollShell contentClassName="max-w-md">
+      <h1 className="font-display text-2xl text-foreground">{t("resetTitle")}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{t("hierarchicalResetIntro")}</p>
 
-        {/* One-click request — notifies the right administrator (item 34). */}
-        <div className="mt-6 rounded-xl border bg-white p-4 shadow-sm">
-          {sent ? (
-            <p className="text-sm font-medium text-success leading-relaxed">
-              {resetResult?.audience === "super_admin"
-                ? t("requestSentOwner", {
-                    phone: resetResult.support_phone || "+91 78029 12592",
-                  })
-                : resetResult?.audience === "hotel_admin"
-                ? t("requestSentStaff")
-                : (resetResult?.message || t("requestSent"))}
+      {/* One-click request — notifies the right administrator (item 34). */}
+      <div className="mt-6 rounded-xl border bg-white p-4 shadow-sm">
+        {sent ? (
+          <p className="text-sm font-medium text-success leading-relaxed">
+            {resetResult?.audience === "super_admin"
+              ? t("requestSentOwner", {
+                  phone: resetResult.support_phone || "+91 78029 12592",
+                })
+              : resetResult?.audience === "hotel_admin"
+              ? t("requestSentStaff")
+              : (resetResult?.message || t("requestSent"))}
+          </p>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
+            <Label htmlFor="fp-identifier">{t("requestIdentifierLabel")}</Label>
+            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="fp-identifier"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder={t("requestIdentifierPlaceholder")}
+                disabled={busy}
+              />
+              {/* 42px to match the input height (client 09/2026) */}
+              <Button
+                type="submit"
+                disabled={busy || identifier.trim().length < 3}
+                className="h-[42px] w-full shrink-0 px-4 sm:w-auto"
+              >
+                <Send className="mr-1.5 size-4" aria-hidden />
+                {t("requestReset")}
+              </Button>
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {t("requestIdentifierHint")}
             </p>
-          ) : (
-            <>
-              <Label htmlFor="fp-identifier">{t("requestIdentifierLabel")}</Label>
-              <div className="mt-1.5 flex gap-2">
-                <Input
-                  id="fp-identifier"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={t("requestIdentifierPlaceholder")}
-                  disabled={busy}
-                />
-                {/* 42px to match the input height (client 09/2026) */}
-                <Button
-                  onClick={() => void submit()}
-                  disabled={busy || identifier.trim().length < 3}
-                  className="h-[42px] shrink-0 px-4"
-                >
-                  <Send className="mr-1.5 size-4" aria-hidden />
-                  {t("requestReset")}
-                </Button>
-              </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                {t("requestIdentifierHint")}
-              </p>
-            </>
-          )}
-        </div>
-
-        <div className="mt-4 space-y-3">
-          <div className="flex gap-3 rounded-xl border bg-muted/30 p-4">
-            <Users className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
-            <div>
-              <p className="text-sm font-semibold">{t("staffResetTitle")}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{t("staffResetBody")}</p>
-            </div>
-          </div>
-          <div className="flex gap-3 rounded-xl border bg-muted/30 p-4">
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
-            <div>
-              <p className="text-sm font-semibold">{t("ownerResetTitle")}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{t("ownerResetBody")}</p>
-            </div>
-          </div>
-          <div className="flex gap-3 rounded-xl border bg-muted/30 p-4">
-            <KeyRound className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
-            <div>
-              <p className="text-sm font-semibold">{t("tempPasswordTitle")}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{t("tempPasswordBody")}</p>
-            </div>
-          </div>
-        </div>
-
-        <p className="mt-6 text-center">
-          <a href="/login" className="text-sm text-muted-foreground underline">
-            {t("backToLogin")}
-          </a>
-        </p>
+          </form>
+        )}
       </div>
-    </div>
+
+      <div className="mt-4 space-y-3">
+        <div className="flex gap-3 rounded-xl border bg-muted/30 p-4">
+          <Users className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
+          <div>
+            <p className="text-sm font-semibold">{t("staffResetTitle")}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t("staffResetBody")}</p>
+          </div>
+        </div>
+        <div className="flex gap-3 rounded-xl border bg-muted/30 p-4">
+          <ShieldCheck className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
+          <div>
+            <p className="text-sm font-semibold">{t("ownerResetTitle")}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t("ownerResetBody")}</p>
+          </div>
+        </div>
+        <div className="flex gap-3 rounded-xl border bg-muted/30 p-4">
+          <KeyRound className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
+          <div>
+            <p className="text-sm font-semibold">{t("tempPasswordTitle")}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t("tempPasswordBody")}</p>
+          </div>
+        </div>
+      </div>
+
+      <p className="mt-6 text-center">
+        <a href="/login" className="text-sm text-muted-foreground underline">
+          {t("backToLogin")}
+        </a>
+      </p>
+    </StandaloneScrollShell>
   );
 }

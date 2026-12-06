@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AlertOctagon, LogOut, Mail, Phone } from "lucide-react";
+import { StandaloneScrollShell } from "@/components/layout/standalone-scroll-shell";
 import { useAuth } from "@/lib/auth/auth-context";
 
 export default function SuspendedPage() {
@@ -35,7 +36,10 @@ export default function SuspendedPage() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-navy-950 px-6 text-center">
+    <StandaloneScrollShell
+      className="bg-navy-950 bg-none"
+      contentClassName="flex max-w-xl flex-col items-center text-center"
+    >
       {/* Red warning icon */}
       <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-danger/10">
         <AlertOctagon className="size-10 text-danger" aria-hidden />
@@ -87,6 +91,6 @@ export default function SuspendedPage() {
         <LogOut className="size-4" aria-hidden />
         {t("signOut")}
       </button>
-    </div>
+    </StandaloneScrollShell>
   );
 }
