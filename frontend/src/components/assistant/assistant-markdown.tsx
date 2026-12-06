@@ -67,7 +67,7 @@ function normalizeAssistantText(raw: string, streaming: boolean): string {
           .replace(/<\/li>/gi, "")
           .replace(/<p\b[^>]*>/gi, "")
           .replace(/<\/p>/gi, "<br>")
-          .replace(/\|(\s*<br\s*\/?>\s*)+/gi, "| ");
+          .replace(/\|(?:[ \t]*<br\s*\/?>)+[ \t]*/gi, "| ");
       }
       return line;
     })
@@ -92,7 +92,7 @@ function parseInline(text: string): ReactNode[] {
   // Supports Markdown (**bold**, __bold__, *italic*, `code`, [label](url))
   // plus inline HTML tags (<b>, <strong>, <i>, <em>, <code>) safely as React nodes.
   const tokenRe =
-    /(\*\*[^*\n]+\*\*|__[^_\n]+__|<(?:strong|b)\b[^>]*>[\s\S]*?<\/(?:strong|b)>|<(?:em|i)\b[^>]*>[\s\S]*?<\/(?:em|i)>|<code\b[^>]*>[\s\S]*?<\/code>|\*[^*\n]+\*|`[^`\n]+`|\[[^\]]+\]\([^)]+\))/gi;
+    /(\*\*[^*\n]+\*\*|__[^_\n]+__|<strong\b[^>]*>[^<\n]*<\/strong>|<b\b[^>]*>[^<\n]*<\/b>|<em\b[^>]*>[^<\n]*<\/em>|<i\b[^>]*>[^<\n]*<\/i>|<code\b[^>]*>[^<\n]*<\/code>|\*[^*\n]+\*|`[^`\n]+`|\[[^\]]+\]\([^)\n]+\))/gi;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -200,8 +200,9 @@ function splitTableRow(line: string): string[] {
 
 function isTableSeparator(line: string): boolean {
   const trimmed = line.trim();
-  if (!trimmed.includes("|") && !trimmed.includes("-")) return false;
-  return /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{0,}:?\s*\|?$/.test(trimmed);
+  if (!trimmed.includes("|") || !trimmed.includes("-")) return false;
+  const cells = splitTableRow(trimmed);
+  return cells.length >= 2 && cells.every((c) => /^:?--+:?$/.test(c));
 }
 
 function isTableLikeLine(line: string): boolean {

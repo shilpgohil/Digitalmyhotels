@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { fmtApiDate, fmtINR } from "@/lib/formatting";
-import { ApiError } from "@/lib/api/client";
+import { API_BASE, ApiError } from "@/lib/api/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,6 @@ import {
 import { useApi } from "@/lib/api/use-api";
 import { invalidateMoney, invalidateRoomState } from "@/lib/query-invalidation";
 import { useAuth } from "@/lib/auth/auth-context";
-import { API_BASE } from "@/lib/api/client";
 import { getAccessToken } from "@/lib/auth/session";
 import { ChevronDown, ChevronUp, Download, Eye, RotateCcw } from "lucide-react";
 import type { ListOut } from "@/types/hotel";
@@ -125,7 +124,7 @@ function DocThumbnail({ guestId, doc }: { guestId: string; doc: BookingGuestDocO
       headers,
       credentials: "include",
     })
-      .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
       .then((blob) => { if (!cancelled) setUrl(URL.createObjectURL(blob)); })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };

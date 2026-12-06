@@ -148,9 +148,10 @@ function InvoicesContent() {
         return;
       }
     }
-    if (!selectedId || !invoices.data.items.some((inv) => inv.id === selectedId)) {
-      setSelectedId(invoices.data.items[0].id);
-    }
+    const items = invoices.data.items;
+    setSelectedId((prev) =>
+      prev && items.some((inv) => inv.id === prev) ? prev : items[0].id,
+    );
   }, [invoices.data, bookingParam]);
 
   const clearBookingFilter = () => {

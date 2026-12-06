@@ -1046,7 +1046,7 @@ async def _exec_config_audit(
 
     hotel = await get_hotel(db, hotel_id)
     settings = await get_or_create_settings(db, hotel_id)
-    gst, is_reg, inclusive = await get_gst_context(db, hotel_id)
+    _, is_reg, inclusive = await get_gst_context(db, hotel_id)
     smart = await reports.smart_dashboard(db, tenant)
     return ToolExecResult(
         tool_name="config_audit_domain",

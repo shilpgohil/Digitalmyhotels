@@ -1131,7 +1131,7 @@ function DocThumbnail({
       headers,
       credentials: "include",
     })
-      .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
       .then((blob) => { if (!cancelled) setUrl(URL.createObjectURL(blob)); })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
