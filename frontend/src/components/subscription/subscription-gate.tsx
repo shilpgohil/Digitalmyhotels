@@ -20,6 +20,11 @@ import { cn } from "@/lib/utils";
 
 export interface SubscriptionMe {
   id: string;
+  plan_id?: string;
+  plan_name?: string | null;
+  plan_code?: string | null;
+  plan_price?: string | number | null;
+  plan_duration_days?: number | null;
   status: string;
   start_date: string;
   expiry_date: string;

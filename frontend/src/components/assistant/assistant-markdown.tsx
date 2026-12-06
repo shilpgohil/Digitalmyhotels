@@ -9,10 +9,90 @@ interface AssistantMarkdownProps {
   readonly className?: string;
 }
 
+const ENTITY_MAP: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&apos;": "'",
+  "&nbsp;": " ",
+  "&bull;": "•",
+  "&#8226;": "•",
+  "&#8377;": "₹",
+  "&rupee;": "₹",
+  "&rarr;": "→",
+  "&larr;": "←",
+  "&ndash;": "–",
+  "&mdash;": "—",
+};
+
+function decodeHtmlEntities(input: string): string {
+  return input.replace(
+    /&(?:amp|lt|gt|quot|#39|apos|nbsp|bull|#8226|#8377|rupee|rarr|larr|ndash|mdash);/gi,
+    (m) => ENTITY_MAP[m.toLowerCase()] ?? m,
+  );
+}
+
+function sanitizeHref(rawHref: string): string | null {
+  const trimmed = rawHref.trim();
+  if (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("mailto:") ||
+    trimmed.startsWith("tel:")
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
+function normalizeAssistantText(raw: string, streaming: boolean): string {
+  let text = raw.replace(/\r\n/g, "\n");
+  if (streaming) {
+    // Prevent partial `<br` or `<strong` tag flashes mid-word during drip streaming
+    text = text.replace(/<\/?[a-zA-Z][^>\n]{0,24}$/, "");
+  }
+  text = decodeHtmlEntities(text);
+
+  // Convert table-embedded HTML lists into `<br>` + bullets before splitting lines
+  text = text
+    .split("\n")
+    .map((line) => {
+      if (isTableLikeLine(line)) {
+        return line
+          .replace(/<\/?(?:ul|ol)\b[^>]*>/gi, "")
+          .replace(/<li\b[^>]*>/gi, "<br>• ")
+          .replace(/<\/li>/gi, "")
+          .replace(/<p\b[^>]*>/gi, "")
+          .replace(/<\/p>/gi, "<br>")
+          .replace(/\|(\s*<br\s*\/?>\s*)+/gi, "| ");
+      }
+      return line;
+    })
+    .join("\n");
+
+  // Normalize block HTML outside tables
+  text = text
+    .replace(/<hr\s*\/?>/gi, "\n---\n")
+    .replace(/<\/?(?:ul|ol)\b[^>]*>/gi, "\n")
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<\/li>/gi, "")
+    .replace(/<h([1-3])\b[^>]*>(.*?)<\/h\1>/gi, (_, lvl: string, inner: string) => {
+      return `\n${"#".repeat(Number(lvl))} ${inner.trim()}\n`;
+    })
+    .replace(/<\/?(?:p|div|span)\b[^>]*>/gi, "\n");
+
+  return text;
+}
+
 function parseInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  // Matches **bold**, *italic*, `code`, or [label](url)
-  const tokenRe = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  // Supports Markdown (**bold**, __bold__, *italic*, `code`, [label](url))
+  // plus inline HTML tags (<b>, <strong>, <i>, <em>, <code>) safely as React nodes.
+  const tokenRe =
+    /(\*\*[^*\n]+\*\*|__[^_\n]+__|<(?:strong|b)\b[^>]*>[\s\S]*?<\/(?:strong|b)>|<(?:em|i)\b[^>]*>[\s\S]*?<\/(?:em|i)>|<code\b[^>]*>[\s\S]*?<\/code>|\*[^*\n]+\*|`[^`\n]+`|\[[^\]]+\]\([^)]+\))/gi;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -22,11 +102,40 @@ function parseInline(text: string): ReactNode[] {
       nodes.push(text.slice(lastIndex, match.index));
     }
     const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**")) {
+    const lower = token.toLowerCase();
+
+    if (
+      (token.startsWith("**") && token.endsWith("**")) ||
+      (token.startsWith("__") && token.endsWith("__"))
+    ) {
       nodes.push(
         <strong key={key++} className="font-semibold text-[#121211]">
           {token.slice(2, -2)}
         </strong>,
+      );
+    } else if (lower.startsWith("<strong") || lower.startsWith("<b")) {
+      const inner = token.replace(/^<(?:strong|b)\b[^>]*>|<\/(?:strong|b)>$/gi, "");
+      nodes.push(
+        <strong key={key++} className="font-semibold text-[#121211]">
+          {inner}
+        </strong>,
+      );
+    } else if (lower.startsWith("<em") || lower.startsWith("<i")) {
+      const inner = token.replace(/^<(?:em|i)\b[^>]*>|<\/(?:em|i)>$/gi, "");
+      nodes.push(
+        <em key={key++} className="italic text-[#4E4D48]">
+          {inner}
+        </em>,
+      );
+    } else if (lower.startsWith("<code")) {
+      const inner = token.replace(/^<code\b[^>]*>|<\/code>$/gi, "");
+      nodes.push(
+        <code
+          key={key++}
+          className="rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono text-[12px] text-[#0F172A]"
+        >
+          {inner}
+        </code>,
       );
     } else if (token.startsWith("*") && token.endsWith("*")) {
       nodes.push(
@@ -45,18 +154,22 @@ function parseInline(text: string): ReactNode[] {
       );
     } else if (token.startsWith("[")) {
       const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
-      if (linkMatch) {
+      const safeHref = linkMatch ? sanitizeHref(linkMatch[2]) : null;
+      if (linkMatch && safeHref) {
+        const external = safeHref.startsWith("http://") || safeHref.startsWith("https://");
         nodes.push(
           <a
             key={key++}
-            href={linkMatch[2]}
+            href={safeHref}
+            target={external ? "_blank" : undefined}
+            rel={external ? "noopener noreferrer" : undefined}
             className="font-medium text-[#8F6516] underline decoration-[#B88628]/45 underline-offset-2 hover:text-[#121211]"
           >
             {linkMatch[1]}
           </a>,
         );
       } else {
-        nodes.push(token);
+        nodes.push(linkMatch ? linkMatch[1] : token);
       }
     }
     lastIndex = match.index + token.length;
@@ -68,9 +181,9 @@ function parseInline(text: string): ReactNode[] {
   return nodes;
 }
 
-function parseCellLines(cell: string): ReactNode {
-  const parts = cell.split(/<br\s*\/?>/gi);
-  if (parts.length === 1) return parseInline(cell);
+function parseRichLines(text: string): ReactNode {
+  const parts = text.split(/<br\s*\/?>/gi);
+  if (parts.length === 1) return parseInline(parts[0]);
   return parts.map((part, idx) => (
     <Fragment key={idx}>
       {idx > 0 && <br />}
@@ -101,7 +214,8 @@ export function AssistantMarkdown({
   streaming = false,
   className,
 }: AssistantMarkdownProps) {
-  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const normalized = normalizeAssistantText(content, streaming);
+  const lines = normalized.split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   let blockKey = 0;
@@ -115,6 +229,28 @@ export function AssistantMarkdown({
       continue;
     }
 
+    // Fenced code block
+    if (trimmed.startsWith("```")) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !(lines[i] ?? "").trim().startsWith("```")) {
+        codeLines.push(lines[i] ?? "");
+        i++;
+      }
+      if (i < lines.length && (lines[i] ?? "").trim().startsWith("```")) {
+        i++;
+      }
+      blocks.push(
+        <pre
+          key={blockKey++}
+          className="my-2 overflow-x-auto rounded-xl border border-black/[0.08] bg-[#0F172A] px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-[#F8FAFC]"
+        >
+          <code>{codeLines.join("\n")}</code>
+        </pre>,
+      );
+      continue;
+    }
+
     // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
       blocks.push(<hr key={blockKey++} className="my-2 border-black/[0.08]" />);
@@ -122,7 +258,30 @@ export function AssistantMarkdown({
       continue;
     }
 
-    // Markdown pipe table (requires header + separator row, or active streaming partial table)
+    // Blockquote (> ...)
+    if (/^>\s?/.test(trimmed)) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && /^>\s?/.test((lines[i] ?? "").trim())) {
+        quoteLines.push((lines[i] ?? "").trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={blockKey++}
+          className="my-1.5 border-l-2 border-[#B88628]/60 bg-[#B88628]/[0.05] px-3 py-1.5 text-[13px] italic leading-relaxed text-[#4E4D48]"
+        >
+          {quoteLines.map((qLine, qIdx) => (
+            <Fragment key={qIdx}>
+              {qIdx > 0 && <br />}
+              {parseRichLines(qLine)}
+            </Fragment>
+          ))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    // Markdown pipe table (requires header + separator row)
     if (
       isTableLikeLine(line) &&
       i + 1 < lines.length &&
@@ -133,7 +292,6 @@ export function AssistantMarkdown({
       const rows: string[][] = [];
       while (i < lines.length && isTableLikeLine(lines[i] ?? "")) {
         const rowCells = splitTableRow(lines[i] ?? "");
-        // Pad or trim to header count
         while (rowCells.length < headers.length) rowCells.push("");
         rows.push(rowCells.slice(0, headers.length));
         i++;
@@ -152,17 +310,14 @@ export function AssistantMarkdown({
                     key={idx}
                     className="whitespace-nowrap px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#4E4D48]"
                   >
-                    {parseInline(h)}
+                    {parseRichLines(h)}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.05]">
               {rows.map((row, rIdx) => (
-                <tr
-                  key={rIdx}
-                  className="transition-colors hover:bg-[#B88628]/[0.06]"
-                >
+                <tr key={rIdx} className="transition-colors hover:bg-[#B88628]/[0.06]">
                   {row.map((cell, cIdx) => (
                     <td
                       key={cIdx}
@@ -171,7 +326,7 @@ export function AssistantMarkdown({
                         /^[\d₹Rs.,\s%-]+$/i.test(cell) && "font-tabular whitespace-nowrap",
                       )}
                     >
-                      {parseCellLines(cell)}
+                      {parseRichLines(cell)}
                     </td>
                   ))}
                 </tr>
@@ -195,25 +350,25 @@ export function AssistantMarkdown({
             level === 1 ? "text-[15px] pt-1" : level === 2 ? "text-[14px] pt-0.5" : "text-[13.5px]",
           )}
         >
-          {parseInline(headingMatch[2])}
+          {parseRichLines(headingMatch[2])}
         </div>,
       );
       i++;
       continue;
     }
 
-    // Unordered list (- or *)
-    if (/^[-*]\s+/.test(trimmed)) {
+    // Unordered list (-, *, •)
+    if (/^([-*•])\s+/.test(trimmed)) {
       const items: string[] = [];
-      while (i < lines.length && /^[-*]\s+/.test((lines[i] ?? "").trim())) {
-        items.push((lines[i] ?? "").trim().replace(/^[-*]\s+/, ""));
+      while (i < lines.length && /^([-*•])\s+/.test((lines[i] ?? "").trim())) {
+        items.push((lines[i] ?? "").trim().replace(/^([-*•])\s+/, ""));
         i++;
       }
       blocks.push(
         <ul key={blockKey++} className="my-1 space-y-1 pl-4 list-disc marker:text-[#B88628]">
           {items.map((item, idx) => (
             <li key={idx} className="text-[13.5px] leading-[1.6] text-[#121211]">
-              {parseInline(item)}
+              {parseRichLines(item)}
             </li>
           ))}
         </ul>,
@@ -229,10 +384,13 @@ export function AssistantMarkdown({
         i++;
       }
       blocks.push(
-        <ol key={blockKey++} className="my-1 space-y-1 pl-4 list-decimal marker:font-semibold marker:text-[#8F6516]">
+        <ol
+          key={blockKey++}
+          className="my-1 space-y-1 pl-4 list-decimal marker:font-semibold marker:text-[#8F6516]"
+        >
           {items.map((item, idx) => (
             <li key={idx} className="text-[13.5px] leading-[1.6] text-[#121211]">
-              {parseInline(item)}
+              {parseRichLines(item)}
             </li>
           ))}
         </ol>,
@@ -247,8 +405,10 @@ export function AssistantMarkdown({
       const curTrim = cur.trim();
       if (
         !curTrim ||
+        curTrim.startsWith("```") ||
+        /^>\s?/.test(curTrim) ||
         /^(#{1,3})\s+/.test(curTrim) ||
-        /^[-*]\s+/.test(curTrim) ||
+        /^([-*•])\s+/.test(curTrim) ||
         /^\d+\.\s+/.test(curTrim) ||
         /^(-{3,}|\*{3,}|_{3,})$/.test(curTrim) ||
         (isTableLikeLine(cur) && i + 1 < lines.length && isTableSeparator(lines[i + 1] ?? ""))
@@ -264,7 +424,7 @@ export function AssistantMarkdown({
         {paraLines.map((pLine, pIdx) => (
           <Fragment key={pIdx}>
             {pIdx > 0 && <br />}
-            {parseInline(pLine)}
+            {parseRichLines(pLine)}
           </Fragment>
         ))}
       </p>,

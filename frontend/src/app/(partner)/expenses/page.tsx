@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 import { DataTable } from "@/components/ui/data-table";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import { FilterBar } from "@/components/ui/filter-bar";
 import {
   PERIODS,
@@ -84,22 +85,30 @@ function ExpensesContent() {
   const [filterMethod, setFilterMethod] = useState("");
   // Which time-period chip is active; null = manual dates entered.
   const [period, setPeriod] = useState<Period | null>("all");
+  const [page, setPage] = useState(1);
 
   const selectPeriod = (p: Period) => {
     setPeriod(p);
     const { from, to } = periodRange(p);
     setFromDate(from);
     setToDate(to);
+    setPage(1);
   };
   // Manual date edits deselect the chips.
   const setFromDateManual = (v: string) => {
     setFromDate(v);
     setPeriod(null);
+    setPage(1);
   };
   const setToDateManual = (v: string) => {
     setToDate(v);
     setPeriod(null);
+    setPage(1);
   };
+
+  useEffect(() => {
+    setPage(1);
+  }, [fromDate, toDate, filterCategoryId, filterMethod]);
 
   const filterQs = [
     fromDate && `from_date=${fromDate}`,
@@ -133,11 +142,19 @@ function ExpensesContent() {
   });
 
   const expenses = useQuery({
-    queryKey: ["expenses", activeHotelId, filterQs],
+    queryKey: ["expenses", activeHotelId, filterQs, page],
     queryFn: () =>
-      api<ListOut<ExpenseOut>>(`/api/v1/expenses?limit=50${filterQs ? `&${filterQs}` : ""}`),
+      api<ListOut<ExpenseOut>>(
+        `/api/v1/expenses?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${filterQs ? `&${filterQs}` : ""}`,
+      ),
     enabled: !!activeHotelId,
   });
+
+  useEffect(() => {
+    const total = expenses.data?.total ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
+    if (page > totalPages) setPage(totalPages);
+  }, [expenses.data?.total, page]);
   const recurring = useQuery({
     queryKey: ["recurring", activeHotelId],
     queryFn: () => api<RecurringExpenseOut[]>("/api/v1/expenses/recurring"),
@@ -358,6 +375,7 @@ function ExpensesContent() {
             setFilterCategoryId("");
             setFilterMethod("");
             setPeriod("all");
+            setPage(1);
           }}
         />
 
@@ -447,6 +465,16 @@ function ExpensesContent() {
             </TableRow>
           ))}
         </DataTable>
+        {expenses.data && expenses.data.total > DEFAULT_PAGE_SIZE && (
+          <div className="mt-2 rounded-lg border bg-card">
+            <PaginationFooter
+              page={page}
+              total={expenses.data.total}
+              pageSize={DEFAULT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
         {recurring.data && recurring.data.length > 0 && (
           <p className="mt-4 text-sm text-muted-foreground">
             {t("recurring")}: {recurring.data.map((r) => `${r.name} (${FILTER_MODES.includes(r.payment_method) ? t(`mode_${r.payment_method}`) : r.payment_method === "card" ? t("mode_card") : r.payment_method || t("mode_cash")})`).join(", ")}

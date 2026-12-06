@@ -403,20 +403,91 @@ function PlanContent() {
             </p>
           )}
 
-          {/* Centered current-subscription strip (client 15/09: "Need
-              Center — currently not center") */}
-          {sub.data && (
-            <div className="mx-auto mt-6 flex max-w-md flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-lg border bg-card px-5 py-3 text-center">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          {/* Current subscription summary card */}
+          {sub.data ? (
+            (() => {
+              const matchedPlan = visiblePlans.find((p) => p.id === sub.data?.plan_id);
+              const planLabel =
+                sub.data.plan_name ?? matchedPlan?.name ?? t("currentPlanFallback");
+              const planPrice =
+                sub.data.plan_price != null && Number(sub.data.plan_price) > 0
+                  ? fmtINR(sub.data.plan_price)
+                  : matchedPlan && Number(matchedPlan.price) > 0
+                    ? fmtINR(matchedPlan.price)
+                    : null;
+              const nowLocal = new Date();
+              const todayMidnight = new Date(
+                nowLocal.getFullYear(),
+                nowLocal.getMonth(),
+                nowLocal.getDate(),
+              ).getTime();
+              const [ey, em, ed] = sub.data.expiry_date.split("-").map(Number);
+              const expMidnight =
+                ey && em && ed ? new Date(ey, em - 1, ed).getTime() : todayMidnight;
+              const diffDays = Math.round((expMidnight - todayMidnight) / 86_400_000);
+              const remainingText =
+                diffDays > 0
+                  ? t("daysRemaining", { days: diffDays })
+                  : diffDays === 0
+                    ? t("expiresToday")
+                    : t("expiredDaysAgo", { days: Math.abs(diffDays) });
+
+              return (
+                <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-navy-900/15 bg-card px-5 py-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1 text-left">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {t("currentPlan")}
+                      </p>
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h2 className="font-display text-xl font-semibold text-foreground">
+                          {planLabel}
+                        </h2>
+                        {planPrice && (
+                          <span className="text-sm font-semibold text-gold-600 tabular-nums">
+                            ({planPrice})
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {t("startedOn", { date: fmtApiDate(sub.data.start_date) })} ·{" "}
+                        {t("validUntil")} {fmtApiDate(sub.data.expiry_date)}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-start sm:items-end gap-1.5">
+                      <StatusBadge tone={tone}>{formatStatus(status)}</StatusBadge>
+                      <span
+                        className={cn(
+                          "text-xs font-semibold tabular-nums",
+                          diffDays < 0
+                            ? "text-danger"
+                            : diffDays <= 7
+                              ? "text-warning"
+                              : "text-success",
+                        )}
+                      >
+                        {remainingText}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            !sub.isLoading &&
+            !sub.isError && (
+              <div className="mx-auto mt-6 max-w-2xl rounded-xl border bg-card px-5 py-4 text-center">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {t("currentPlan")}
                 </p>
-                <p className="text-sm font-medium">
-                  {t("validUntil")} {fmtApiDate(sub.data.expiry_date)}
+                <p className="mt-1 font-display text-lg font-semibold text-foreground">
+                  {t("noPlanAssigned")}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t("noPlanAssignedHint")}
                 </p>
               </div>
-              <StatusBadge tone={tone}>{formatStatus(status)}</StatusBadge>
-            </div>
+            )
           )}
 
           {pending && (
@@ -451,6 +522,7 @@ function PlanContent() {
           <div className="mt-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3 xl:max-w-5xl xl:mx-auto">
             {visiblePlans.map((plan, index) => {
               const best = index === visiblePlans.length - 1 && visiblePlans.length > 1;
+              const isCurrent = sub.data?.plan_id === plan.id;
               const months = monthsOf(plan);
               const durationLabel =
                 months === 1
@@ -480,8 +552,14 @@ function PlanContent() {
                   className={cn(
                     "relative flex flex-col rounded-lg border bg-card p-6",
                     best && "border-gold-500 shadow-md",
+                    isCurrent && "border-navy-900 ring-1 ring-navy-900/15 shadow-sm",
                   )}
                 >
+                  {isCurrent && (
+                    <span className="absolute -top-3 left-4 inline-flex items-center gap-1 rounded-full bg-navy-900 px-2.5 py-0.5 text-micro font-bold uppercase text-white">
+                      {t("activePlanBadge")}
+                    </span>
+                  )}
                   {best && (
                     <span className="absolute -top-3 right-4 inline-flex items-center gap-1 rounded-full bg-gold-500 px-2.5 py-0.5 text-micro font-bold uppercase text-navy-900">
                       <Crown className="size-3" aria-hidden />
@@ -559,7 +637,11 @@ function PlanContent() {
                       disabled={pending}
                       onClick={() => setSelected(plan)}
                     >
-                      {months === 1 ? t("getStarted") : t("chooseMonths", { months })}
+                      {isCurrent
+                        ? t("renewCurrentPlan")
+                        : months === 1
+                          ? t("getStarted")
+                          : t("chooseMonths", { months })}
                     </Button>
                   )}
                 </div>

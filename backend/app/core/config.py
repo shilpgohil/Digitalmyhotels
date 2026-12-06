@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "openai/gpt-oss-120b"
     groq_fallback_model: str = "llama-3.3-70b-versatile"
+    groq_fast_fallback_model: str = "llama-3.1-8b-instant"
     groq_timeout_seconds: float = 45.0
 
     @field_validator("cors_origins", mode="before")

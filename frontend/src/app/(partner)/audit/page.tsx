@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { ScrollText } from "lucide-react";
@@ -8,7 +8,7 @@ import { PartnerHeader } from "@/components/layout/partner-header";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PaginationFooter, paginate } from "@/components/ui/pagination-footer";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import {
   Table,
   TableBody,
@@ -48,13 +48,19 @@ function AuditContent() {
   const [page, setPage] = useState(1);
 
   const logs = useQuery({
-    queryKey: ["audit", activeHotelId, action],
+    queryKey: ["audit", activeHotelId, action, page],
     queryFn: () =>
       api<AuditList>(
-        `/api/v1/audit-logs?limit=100${action ? `&action=${encodeURIComponent(action)}` : ""}`,
+        `/api/v1/audit-logs?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${action ? `&action=${encodeURIComponent(action)}` : ""}`,
       ),
     enabled: !!activeHotelId && can(PERMISSIONS.auditView),
   });
+
+  useEffect(() => {
+    const total = logs.data?.total ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
+    if (page > totalPages) setPage(totalPages);
+  }, [logs.data?.total, page]);
 
   if (!can(PERMISSIONS.auditView)) {
     return (
@@ -106,7 +112,7 @@ function AuditContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginate(logs.data.items, page, 15).map((log) => (
+                {logs.data.items.map((log) => (
                   <TableRow key={log.id}>
                     <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                       {fmtDateTimeFull(log.created_at)}
@@ -124,8 +130,8 @@ function AuditContent() {
           {logs.data && logs.data.items.length > 0 && (
             <PaginationFooter
               page={page}
-              total={logs.data.items.length}
-              pageSize={15}
+              total={logs.data.total}
+              pageSize={DEFAULT_PAGE_SIZE}
               onPageChange={setPage}
             />
           )}

@@ -6,12 +6,14 @@ from uuid import uuid4
 from app.core.permissions import Permission, RoleCode, has_permission
 from app.core.tenant import TenantContext
 from app.services.assistant.domain_agents import build_allowed_tools, dispatch_domain_tool
+from app.services.assistant.groq_client import GroqClient
 from app.services.assistant.memory import (
     build_thread_title,
+    compact_history_messages,
     extract_entities,
     merge_entity_memory,
 )
-from app.services.assistant.orchestrator import _build_system_prompt
+from app.services.assistant.orchestrator import _build_plain_stream_messages, _build_system_prompt
 from app.services.assistant.temporal import build_temporal_anchor
 
 
@@ -127,3 +129,107 @@ class TestMemoryAndDispatchGuards:
             )
         )
         assert "not permitted" in res.json_text
+
+    def test_plain_stream_messages_merges_into_single_system_prompt(self) -> None:
+        raw = [
+            {"role": "system", "content": "Base prompt"},
+            {"role": "user", "content": "What plans exist?"},
+            {"role": "assistant", "tool_calls": [{"id": "c1", "type": "function"}]},
+            {"role": "tool", "tool_call_id": "c1", "content": '{"plans": ["1M", "3M"]}'},
+        ]
+        plain = _build_plain_stream_messages(raw)
+        system_msgs = [m for m in plain if m["role"] == "system"]
+        assert len(system_msgs) == 1
+        assert "Base prompt" in system_msgs[0]["content"]
+        assert "LIVE HOTEL TOOL RESULTS" in system_msgs[0]["content"]
+        assert all(m["role"] != "tool" for m in plain)
+
+    def test_compact_history_messages_trims_older_and_keeps_latest(self) -> None:
+        long_table = "A" * 800
+        latest = "B" * 800
+        compacted = compact_history_messages(
+            [
+                ("user", "Q1"),
+                ("assistant", long_table),
+                ("user", "Q2"),
+                ("assistant", latest),
+            ]
+        )
+        assert len(compacted) == 4
+        assert len(compacted[1]["content"]) < 500
+        assert compacted[3]["content"] == latest
+
+    def test_stream_answer_retries_rate_limit_and_uses_fallback_models(
+        self, monkeypatch
+    ) -> None:
+        import asyncio
+        from types import SimpleNamespace
+
+        import httpx
+
+        calls: list[str] = []
+
+        class _FakeStreamResp:
+            def __init__(self, status_code: int, lines: list[str] | None = None) -> None:
+                self.status_code = status_code
+                self.headers = {"retry-after": "0.01"}
+                self._lines = lines or []
+
+            async def __aenter__(self) -> "_FakeStreamResp":
+                return self
+
+            async def __aexit__(self, *args: object) -> None:
+                return None
+
+            async def aread(self) -> bytes:
+                return b"error"
+
+            async def aiter_lines(self):  # type: ignore[no-untyped-def]
+                for ln in self._lines:
+                    yield ln
+
+        class _FakeAsyncHttp:
+            def stream(self, method: str, url: str, headers: dict, json: dict):  # type: ignore[no-untyped-def]
+                model = json["model"]
+                calls.append(model)
+                if len(calls) <= 2:
+                    return _FakeStreamResp(429)
+                return _FakeStreamResp(
+                    200,
+                    [
+                        'data: {"choices": [{"delta": {"content": "Hello owner"}}]}',
+                        "data: [DONE]",
+                    ],
+                )
+
+        from app.services.assistant import groq_client as gc
+
+        monkeypatch.setattr(
+            gc,
+            "get_settings",
+            lambda: SimpleNamespace(
+                groq_api_key="test-key",
+                groq_base_url="https://api.groq.com/openai/v1",
+                groq_model="model-a",
+                groq_fallback_model="model-b",
+                groq_fast_fallback_model="model-c",
+                groq_timeout_seconds=10.0,
+            ),
+        )
+        monkeypatch.setattr(gc, "_MAX_RETRY_AFTER_SECONDS", 0.01)
+        monkeypatch.setattr(gc, "_DEFAULT_RETRY_AFTER_SECONDS", 0.01)
+
+        async def _collect() -> str:
+            client = GroqClient(http_client=_FakeAsyncHttp())  # type: ignore[arg-type]
+            parts: list[str] = []
+            async for delta, _ in client.stream_answer(
+                messages=[{"role": "user", "content": "hi"}]
+            ):
+                if delta:
+                    parts.append(delta)
+            return "".join(parts)
+
+        text = asyncio.run(_collect())
+        assert text == "Hello owner"
+        assert calls == ["model-a", "model-a", "model-b"]
+        _ = httpx.HTTPError  # keep import checked cleanly

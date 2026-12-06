@@ -10,7 +10,7 @@ import { PartnerHeader } from "@/components/layout/partner-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
-import { PaginationFooter, paginate } from "@/components/ui/pagination-footer";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import { playNotificationSound, useNotificationSoundPreference } from "@/lib/notification-sound";
 import { useBrowserNotifications } from "@/lib/browser-notifications";
 import { useApi } from "@/lib/api/use-api";
@@ -84,13 +84,13 @@ function NotificationsContent() {
     sendTestNotification,
   } = useBrowserNotifications();
 
-  const qs = activeCategory ? `?category=${activeCategory}` : "";
+  const filterQs = activeCategory ? `&category=${activeCategory}` : "";
 
   const notifications = useQuery({
-    queryKey: ["notifications-page", activeHotelId, activeCategory],
+    queryKey: ["notifications-page", activeHotelId, activeCategory, page],
     queryFn: () =>
       api<{ items: NotificationOut[]; total: number; unread: number }>(
-        `/api/v1/notifications${qs}`,
+        `/api/v1/notifications?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${filterQs}`,
       ),
     enabled: !!activeHotelId,
     refetchInterval: 12_000,
@@ -281,7 +281,7 @@ function NotificationsContent() {
           {!notifications.isLoading && !notifications.isError && items.length === 0 && (
             <EmptyState icon={Bell} title={t("empty")} subtitle="You're all caught up — nothing new to show." />
           )}
-          {paginate(items, page, 15).map((n) => {
+          {items.map((n) => {
             const borderColor = ROW_BG[n.category] ?? "border-l-muted";
             const hasLink = !!n.deep_link && (() => {
               const required = DEEP_LINK_PERMISSION.find(([re]) =>
@@ -342,8 +342,8 @@ function NotificationsContent() {
           })}
           <PaginationFooter
             page={page}
-            total={items.length}
-            pageSize={15}
+            total={notifications.data?.total ?? items.length}
+            pageSize={DEFAULT_PAGE_SIZE}
             onPageChange={setPage}
           />
         </div>

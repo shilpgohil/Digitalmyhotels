@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SectionPanel } from "@/components/ui/section-panel";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 import { DataTable } from "@/components/ui/data-table";
+import { DEFAULT_PAGE_SIZE, PaginationFooter, paginate } from "@/components/ui/pagination-footer";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/feedback/status-badge";
 import { AttendanceStatusBadge } from "@/components/staff/attendance-status-badge";
@@ -77,6 +78,7 @@ function StaffProfileContent({ staffId }: { readonly staffId: string }) {
   const [editing, setEditing] = useState(searchParams.get("edit") === "1");
   const [selectedMonth, setSelectedMonth] = useState(localToday().slice(0, 7));
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+  const [attPage, setAttPage] = useState(1);
 
   const staff = useQuery({
     queryKey: ["staff", activeHotelId, staffId],
@@ -285,7 +287,10 @@ function StaffProfileContent({ staffId }: { readonly staffId: string }) {
                         variant="outline"
                         size="sm"
                         className="h-8 px-2.5"
-                        onClick={() => setSelectedMonth(shiftMonth(selectedMonth, -1))}
+                        onClick={() => {
+                          setSelectedMonth(shiftMonth(selectedMonth, -1));
+                          setAttPage(1);
+                        }}
                         aria-label={t("prevMonth")}
                       >
                         <ChevronLeft className="size-4" aria-hidden />
@@ -297,7 +302,10 @@ function StaffProfileContent({ staffId }: { readonly staffId: string }) {
                         variant="outline"
                         size="sm"
                         className="h-8 px-2.5"
-                        onClick={() => setSelectedMonth(shiftMonth(selectedMonth, 1))}
+                        onClick={() => {
+                          setSelectedMonth(shiftMonth(selectedMonth, 1));
+                          setAttPage(1);
+                        }}
                         aria-label={t("nextMonth")}
                       >
                         <ChevronRight className="size-4" aria-hidden />
@@ -393,7 +401,7 @@ function StaffProfileContent({ staffId }: { readonly staffId: string }) {
                       tc("actions"),
                     ]}
                   >
-                    {(monthHistory.data?.items ?? []).map((row) => (
+                    {paginate(monthHistory.data?.items ?? [], attPage, DEFAULT_PAGE_SIZE).map((row) => (
                       <TableRow key={`${row.staff_profile_id}-${row.work_date}`}>
                         <TableCell className="font-medium whitespace-nowrap">
                           {fmtApiDate(row.work_date)}
@@ -494,6 +502,14 @@ function StaffProfileContent({ staffId }: { readonly staffId: string }) {
                       </TableRow>
                     ))}
                   </DataTable>
+                  {(monthHistory.data?.items.length ?? 0) > DEFAULT_PAGE_SIZE && (
+                    <PaginationFooter
+                      page={attPage}
+                      total={monthHistory.data?.items.length ?? 0}
+                      pageSize={DEFAULT_PAGE_SIZE}
+                      onPageChange={setAttPage}
+                    />
+                  )}
                 </SectionPanel>
 
                 {/* Audit Evidence Modal */}

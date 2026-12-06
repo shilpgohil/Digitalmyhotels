@@ -34,6 +34,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 import { SegmentedChips } from "@/components/ui/segmented-chips";
 import { DataTable } from "@/components/ui/data-table";
+import { DEFAULT_PAGE_SIZE, PaginationFooter, paginate } from "@/components/ui/pagination-footer";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { AttendanceStatusBadge } from "@/components/staff/attendance-status-badge";
 import {
@@ -86,6 +87,7 @@ function TodaysAttendanceContent() {
   const [onDate, setOnDate] = useState(localToday());
   const [department, setDepartment] = useState("");
   const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
   // Evidence dialog (methods, GPS distance, selfie) for one record.
   const [detailRecordId, setDetailRecordId] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<AttendanceEditTarget | null>(null);
@@ -154,16 +156,29 @@ function TodaysAttendanceContent() {
             <Button
               variant="outline"
               className="h-[42px] px-3"
-              onClick={() => setOnDate(shiftDate(onDate, -1))}
+              onClick={() => {
+                setOnDate(shiftDate(onDate, -1));
+                setPage(1);
+              }}
               aria-label={t("prevDay")}
             >
               <ChevronLeft className="size-4" aria-hidden />
             </Button>
-            <DatePicker value={onDate} onChange={setOnDate} className="w-36 sm:w-44" />
+            <DatePicker
+              value={onDate}
+              onChange={(v) => {
+                setOnDate(v);
+                setPage(1);
+              }}
+              className="w-36 sm:w-44"
+            />
             <Button
               variant="outline"
               className="h-[42px] px-3"
-              onClick={() => setOnDate(shiftDate(onDate, 1))}
+              onClick={() => {
+                setOnDate(shiftDate(onDate, 1));
+                setPage(1);
+              }}
               aria-label={t("nextDay")}
             >
               <ChevronRight className="size-4" aria-hidden />
@@ -171,7 +186,10 @@ function TodaysAttendanceContent() {
             <Button
               variant="outline"
               className="h-[42px]"
-              onClick={() => setOnDate(localToday())}
+              onClick={() => {
+                setOnDate(localToday());
+                setPage(1);
+              }}
             >
               {t("todayBtn")}
             </Button>
@@ -204,12 +222,18 @@ function TodaysAttendanceContent() {
               { value: "late", label: t("att_late") },
             ]}
             value={status}
-            onChange={setStatus}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
           />
           <select
             className="h-[42px] rounded-md border border-input bg-white px-2.5 text-sm"
             value={department}
-            onChange={(e) => setDepartment(e.target.value)}
+            onChange={(e) => {
+              setDepartment(e.target.value);
+              setPage(1);
+            }}
             aria-label={t("department")}
           >
             <option value="">{t("allDepartments")}</option>
@@ -240,7 +264,7 @@ function TodaysAttendanceContent() {
             tc("actions"),
           ]}
         >
-          {(data.data?.items ?? []).map((row) => (
+          {paginate(data.data?.items ?? [], page, DEFAULT_PAGE_SIZE).map((row) => (
             <TableRow
               key={row.staff_profile_id}
               className="cursor-pointer"
@@ -354,6 +378,16 @@ function TodaysAttendanceContent() {
             </TableRow>
           ))}
         </DataTable>
+        {(data.data?.items.length ?? 0) > DEFAULT_PAGE_SIZE && (
+          <div className="mt-2 rounded-lg border bg-card">
+            <PaginationFooter
+              page={page}
+              total={data.data?.items.length ?? 0}
+              pageSize={DEFAULT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
 
         {/* Insight line: on-time rate + average working hours for the day */}
         <p className="mt-2 text-label text-muted-foreground">

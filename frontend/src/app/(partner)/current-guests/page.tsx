@@ -86,8 +86,8 @@ function isCheckoutOverdue(date: string, time?: string | null): boolean {
   return new Date(y, m - 1, d, hh || 0, mm || 0).getTime() < Date.now();
 }
 
-/** Client-side page size for the current-guests table (figma pagination footer). */
-const PAGE_SIZE = 10;
+/** Client-side page size for the current-guests table (20 rows/page). */
+const PAGE_SIZE = 20;
 
 /**
  * Compact room-status labels for the dense Current Guests table.

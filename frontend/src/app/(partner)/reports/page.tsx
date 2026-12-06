@@ -91,7 +91,7 @@ function defaultRange() {
   return { from: toLocalDate(from), to: toLocalDate(to) };
 }
 
-const TABLE_PAGE_SIZE = 10;
+const TABLE_PAGE_SIZE = 20;
 
 function ReportsContent() {
   const t = useTranslations("reports");

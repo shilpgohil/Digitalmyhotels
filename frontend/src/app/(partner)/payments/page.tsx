@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import {
   Dialog,
   DialogClose,
@@ -85,8 +86,8 @@ type PaymentMode =
   | "bank_transfer"
   | "other";
 
-/** Billing History page size (figma shows a compact paginated table). */
-const BILLING_PAGE_SIZE = 10;
+/** Billing History & Payment Transactions page size (20 rows/page). */
+const BILLING_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /** Format a Date as local YYYY-MM-DD (avoids UTC off-by-one, same as localToday). */
 function toLocalIso(d: Date): string {
@@ -152,6 +153,7 @@ function PaymentsContent() {
   const [toDate, setToDate] = useState("");
   const [mode, setMode] = useState<PaymentMode>("");
   const [billingPage, setBillingPage] = useState(0);
+  const [txPage, setTxPage] = useState(1);
 
   const applyFilters = () => {
     setFromDate(draftFrom);
@@ -176,10 +178,14 @@ function PaymentsContent() {
     router.push(qs ? `/payments?${qs}` : "/payments");
   };
 
-  // Reset Billing History pagination when applied filters or search change.
+  // Reset Billing History & Transactions pagination when applied filters change.
   useEffect(() => {
     setBillingPage(0);
   }, [fromDate, toDate, mode, search, bookingParam]);
+
+  useEffect(() => {
+    setTxPage(1);
+  }, [bookingId]);
 
   const rangeQs = `${fromDate ? `&from_date=${fromDate}` : ""}${toDate ? `&to_date=${toDate}` : ""}`;
 
@@ -260,10 +266,10 @@ function PaymentsContent() {
   const showGstCol = gstSettings.data?.gst_mode !== "no_gst";
 
   const payments = useQuery({
-    queryKey: ["payments", activeHotelId, bookingId],
+    queryKey: ["payments", activeHotelId, bookingId, txPage],
     queryFn: () =>
       api<ListOut<PaymentOut>>(
-        `/api/v1/payments?limit=50${bookingId ? `&booking_id=${bookingId}` : ""}`,
+        `/api/v1/payments?limit=${DEFAULT_PAGE_SIZE}&offset=${(txPage - 1) * DEFAULT_PAGE_SIZE}${bookingId ? `&booking_id=${bookingId}` : ""}`,
       ),
     enabled: !!activeHotelId,
   });
@@ -509,36 +515,12 @@ function PaymentsContent() {
                   </TableBody>
                 </Table>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm text-muted-foreground">
-                <span>
-                  {t("showingEntries", {
-                    from: billingPage * BILLING_PAGE_SIZE + 1,
-                    to: Math.min(
-                      (billingPage + 1) * BILLING_PAGE_SIZE,
-                      billing.data.total,
-                    ),
-                    total: billing.data.total,
-                  })}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={billingPage === 0}
-                    onClick={() => setBillingPage((p) => p - 1)}
-                  >
-                    {t("previousPage")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={(billingPage + 1) * BILLING_PAGE_SIZE >= billing.data.total}
-                    onClick={() => setBillingPage((p) => p + 1)}
-                  >
-                    {t("nextPage")}
-                  </Button>
-                </div>
-              </div>
+              <PaginationFooter
+                page={billingPage + 1}
+                total={billing.data.total}
+                pageSize={BILLING_PAGE_SIZE}
+                onPageChange={(p) => setBillingPage(p - 1)}
+              />
             </>
           )}
         </section>
@@ -596,49 +578,57 @@ function PaymentsContent() {
                 <EmptyState icon={Wallet} title={t("noPayments")} subtitle={t("individualPaymentsSubtitle")} />
               )}
               {payments.data && payments.data.items.length > 0 && (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("amount")}</TableHead>
-                      <TableHead>{t("method")}</TableHead>
-                      <TableHead>{t("purpose")}</TableHead>
-                      <TableHead>{t("reference")}</TableHead>
-                      <TableHead>{t("status")}</TableHead>
-                      {showActions && <TableHead className="text-right">{tc("actions")}</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {payments.data.items.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell className="tabular-nums">{fmtINR(p.amount)}</TableCell>
-                        <TableCell>{formatPaymentMethod(p.method, t)}</TableCell>
-                        <TableCell>{t(`purpose_${p.purpose}`)}</TableCell>
-                        <TableCell>{p.reference ?? "—"}</TableCell>
-                        <TableCell>
-                          <StatusBadge tone={p.status === "completed" ? "success" : "warning"}>
-                            {formatStatus(p.status)}
-                          </StatusBadge>
-                        </TableCell>
-                        {showActions && (
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                              {can(PERMISSIONS.paymentsCorrect) && p.status === "completed" && (
-                                <Button size="sm" variant="outline" onClick={() => setCorrectTarget(p)}>
-                                  {t("correct")}
-                                </Button>
-                              )}
-                              {can(PERMISSIONS.paymentsRefund) && p.status === "completed" && (
-                                <Button size="sm" variant="ghost" onClick={() => setRefundTarget(p)}>
-                                  {t("refundAction")}
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        )}
+                <>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("amount")}</TableHead>
+                        <TableHead>{t("method")}</TableHead>
+                        <TableHead>{t("purpose")}</TableHead>
+                        <TableHead>{t("reference")}</TableHead>
+                        <TableHead>{t("status")}</TableHead>
+                        {showActions && <TableHead className="text-right">{tc("actions")}</TableHead>}
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {payments.data.items.map((p) => (
+                        <TableRow key={p.id}>
+                          <TableCell className="tabular-nums">{fmtINR(p.amount)}</TableCell>
+                          <TableCell>{formatPaymentMethod(p.method, t)}</TableCell>
+                          <TableCell>{t(`purpose_${p.purpose}`)}</TableCell>
+                          <TableCell>{p.reference ?? "—"}</TableCell>
+                          <TableCell>
+                            <StatusBadge tone={p.status === "completed" ? "success" : "warning"}>
+                              {formatStatus(p.status)}
+                            </StatusBadge>
+                          </TableCell>
+                          {showActions && (
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                {can(PERMISSIONS.paymentsCorrect) && p.status === "completed" && (
+                                  <Button size="sm" variant="outline" onClick={() => setCorrectTarget(p)}>
+                                    {t("correct")}
+                                  </Button>
+                                )}
+                                {can(PERMISSIONS.paymentsRefund) && p.status === "completed" && (
+                                  <Button size="sm" variant="ghost" onClick={() => setRefundTarget(p)}>
+                                    {t("refundAction")}
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <PaginationFooter
+                    page={txPage}
+                    total={payments.data.total}
+                    pageSize={DEFAULT_PAGE_SIZE}
+                    onPageChange={setTxPage}
+                  />
+                </>
               )}
             </section>
 

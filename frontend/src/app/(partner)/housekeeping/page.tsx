@@ -113,7 +113,7 @@ function HousekeepingContent() {
             <EmptyState icon={Sparkles} title={t("noTasks")} subtitle={t("noTasksHint")} className="py-8" />
           )}
           <ul className="space-y-2">
-            {paginate(tasks.data ?? [], tasksPage, 10).map((task) => (
+            {paginate(tasks.data ?? [], tasksPage, 20).map((task) => (
               <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 last:border-0">
                 <div>
                   <p className="font-medium">
@@ -145,7 +145,7 @@ function HousekeepingContent() {
           <PaginationFooter
             page={tasksPage}
             total={tasks.data?.length ?? 0}
-            pageSize={10}
+            pageSize={20}
             onPageChange={setTasksPage}
           />
         </section>
@@ -164,7 +164,7 @@ function HousekeepingContent() {
               <EmptyState icon={Wrench} title={t("noMaintenance")} subtitle={t("noMaintenanceHint")} className="py-8" />
             )}
             <ul className="space-y-2">
-              {paginate(maintenance.data, maintenancePage, 10).map((m) => (
+              {paginate(maintenance.data, maintenancePage, 20).map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-2">
                   <span>
                     {formatStatus(m.reason)} · {formatStatus(m.status)}
@@ -180,7 +180,7 @@ function HousekeepingContent() {
             <PaginationFooter
               page={maintenancePage}
               total={maintenance.data.length}
-              pageSize={10}
+              pageSize={20}
               onPageChange={setMaintenancePage}
             />
           </section>

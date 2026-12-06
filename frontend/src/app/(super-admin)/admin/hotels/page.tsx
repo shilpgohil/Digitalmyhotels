@@ -17,7 +17,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Button } from "@/components/ui/button";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 
 function HotelsContent() {
   const t = useTranslations("admin");

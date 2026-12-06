@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,7 +14,7 @@ import { ExtendDialog } from "@/components/admin/extend-dialog";
 import { DataTable } from "@/components/ui/data-table";
 import { FilterBar } from "@/components/ui/filter-bar";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 
 function ExpiredContent() {
   const t = useTranslations("admin");
@@ -23,6 +23,9 @@ function ExpiredContent() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const filter = searchParams.get("filter");
+  useEffect(() => {
+    setPage(0);
+  }, [filter]);
   // "expiring" → About to Expire view (future expiry ≤ 7d)
   // default    → Expired Hotels view (lapsed + in-grace)
   // "all"      → All expired ever

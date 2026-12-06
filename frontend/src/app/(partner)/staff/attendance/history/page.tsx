@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { DataTable } from "@/components/ui/data-table";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { PaginationFooter, paginate } from "@/components/ui/pagination-footer";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import { AttendanceStatusBadge } from "@/components/staff/attendance-status-badge";
 import {
   CorrectAttendanceDialog,
@@ -72,8 +72,11 @@ function HistoryContent() {
     .join("&");
 
   const history = useQuery({
-    queryKey: ["staff-attendance", activeHotelId, "history", qs],
-    queryFn: () => api<HistoryOut>(`/api/v1/staff/attendance/history?limit=200&${qs}`),
+    queryKey: ["staff-attendance", activeHotelId, "history", qs, page],
+    queryFn: () =>
+      api<HistoryOut>(
+        `/api/v1/staff/attendance/history?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}&${qs}`,
+      ),
     enabled: !!activeHotelId && !!fromDate && !!toDate,
   });
 
@@ -175,7 +178,7 @@ function HistoryContent() {
             ...(canCorrect ? [tc("actions")] : []),
           ]}
         >
-          {paginate(history.data?.items ?? [], page, 15).map((row) => {
+          {(history.data?.items ?? []).map((row) => {
             const pct = Math.min(
               100,
               Math.round(((row.working_minutes ?? 0) / maxMinutes) * 100),
@@ -246,13 +249,15 @@ function HistoryContent() {
             );
           })}
         </DataTable>
-        {(history.data?.items.length ?? 0) > 0 && (
-          <PaginationFooter
-            page={page}
-            total={history.data?.items.length ?? 0}
-            pageSize={15}
-            onPageChange={setPage}
-          />
+        {(history.data?.total ?? 0) > DEFAULT_PAGE_SIZE && (
+          <div className="mt-2 rounded-lg border bg-card">
+            <PaginationFooter
+              page={page}
+              total={history.data?.total ?? 0}
+              pageSize={DEFAULT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </div>
         )}
         <CorrectAttendanceDialog
           target={editTarget}

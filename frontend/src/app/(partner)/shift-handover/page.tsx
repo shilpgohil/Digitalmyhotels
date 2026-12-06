@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/feedback/status-badge";
+import { DEFAULT_PAGE_SIZE, PaginationFooter, paginate } from "@/components/ui/pagination-footer";
 import {
   Table,
   TableBody,
@@ -37,6 +38,7 @@ function ShiftHandoverContent() {
   const [closing, setClosing] = useState("");
   const [toName, setToName] = useState("");
   const [notes, setNotes] = useState("");
+  const [page, setPage] = useState(1);
 
   const items = useQuery({
     queryKey: ["handovers", activeHotelId],
@@ -147,7 +149,7 @@ function ShiftHandoverContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.data.map((h) => (
+                {paginate(items.data, page, DEFAULT_PAGE_SIZE).map((h) => (
                   <TableRow key={h.id}>
                     <TableCell className="whitespace-nowrap">
                       {fmtDateTime(h.created_at)}
@@ -174,6 +176,12 @@ function ShiftHandoverContent() {
                 ))}
               </TableBody>
             </Table>
+            <PaginationFooter
+              page={page}
+              total={items.data.length}
+              pageSize={DEFAULT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </main>

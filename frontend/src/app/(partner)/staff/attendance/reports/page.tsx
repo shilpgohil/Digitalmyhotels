@@ -11,6 +11,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { SegmentedChips } from "@/components/ui/segmented-chips";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 import { DataTable } from "@/components/ui/data-table";
+import { DEFAULT_PAGE_SIZE, PaginationFooter, paginate } from "@/components/ui/pagination-footer";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/feedback/status-badge";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -49,6 +50,7 @@ function ReportsContent() {
   const [toDate, setToDate] = useState(localToday());
   const [department, setDepartment] = useState("");
   const [filter, setFilter] = useState<AnomalyFilter>("all");
+  const [page, setPage] = useState(1);
 
   const qs = [
     `from_date=${fromDate}`,
@@ -152,13 +154,22 @@ function ReportsContent() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <FilterBar
             fromDate={fromDate}
-            onFromDateChange={setFromDate}
+            onFromDateChange={(v) => {
+              setFromDate(v);
+              setPage(1);
+            }}
             fromLabel={t("fromDate")}
             toDate={toDate}
-            onToDateChange={setToDate}
+            onToDateChange={(v) => {
+              setToDate(v);
+              setPage(1);
+            }}
             toLabel={t("toDate")}
             selectValue={department}
-            onSelectChange={setDepartment}
+            onSelectChange={(v) => {
+              setDepartment(v);
+              setPage(1);
+            }}
             selectOptions={STAFF_DEPARTMENTS.map((d) => ({
               value: d,
               label: t(`dept_${d}`),
@@ -170,6 +181,7 @@ function ReportsContent() {
               setDepartment("");
               setFromDate(weekAgo());
               setToDate(localToday());
+              setPage(1);
             }}
           />
           <SegmentedChips
@@ -180,7 +192,10 @@ function ReportsContent() {
               { value: "missing", label: t("missingOnly") },
             ]}
             value={filter}
-            onChange={setFilter}
+            onChange={(v) => {
+              setFilter(v);
+              setPage(1);
+            }}
           />
         </div>
 
@@ -203,7 +218,7 @@ function ReportsContent() {
             t("statusCol"),
           ]}
         >
-          {items.map((row) => (
+          {paginate(items, page, DEFAULT_PAGE_SIZE).map((row) => (
             <TableRow key={`${row.staff_profile_id}-${row.work_date}`}>
               <TableCell>
                 <span className="block font-medium">{row.full_name}</span>
@@ -262,6 +277,16 @@ function ReportsContent() {
             </TableRow>
           ))}
         </DataTable>
+        {items.length > DEFAULT_PAGE_SIZE && (
+          <div className="mt-2 rounded-lg border bg-card">
+            <PaginationFooter
+              page={page}
+              total={items.length}
+              pageSize={DEFAULT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
       </main>
     </>
   );

@@ -200,7 +200,7 @@ function StaffListContent() {
             tc("actions"),
           ]}
         >
-          {paginate(staff.data?.items ?? [], page, 10).map((s) => (
+          {paginate(staff.data?.items ?? [], page, 20).map((s) => (
             <TableRow
               key={s.id}
               className="cursor-pointer"
@@ -264,7 +264,7 @@ function StaffListContent() {
           <PaginationFooter
             page={page}
             total={staff.data?.items.length ?? 0}
-            pageSize={10}
+            pageSize={20}
             onPageChange={setPage}
           />
         )}

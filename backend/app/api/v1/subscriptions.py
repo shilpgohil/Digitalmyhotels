@@ -44,11 +44,26 @@ async def my_subscription(
     tenant: TenantContext = Depends(require_permissions(Permission.HOTEL_VIEW)),
     db: AsyncSession = Depends(get_db),
 ) -> SubscriptionOut | None:
+    from app.models.platform import SubscriptionPlan
+
     sub = await sub_service.get_active_subscription(db, tenant.require_hotel())
     if sub is None:
         return None
     sub_service.refresh_status(sub)
-    return SubscriptionOut.model_validate(sub)
+    plan = (
+        await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.id == sub.plan_id))
+    ).scalar_one_or_none()
+    out = SubscriptionOut.model_validate(sub)
+    if plan is not None:
+        out = out.model_copy(
+            update={
+                "plan_name": plan.name,
+                "plan_code": plan.code,
+                "plan_price": plan.price,
+                "plan_duration_days": plan.duration_days,
+            }
+        )
+    return out
 
 
 @router.post("/me/renewal-request", response_model=MessageOut)

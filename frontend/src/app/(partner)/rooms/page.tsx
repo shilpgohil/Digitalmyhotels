@@ -41,6 +41,7 @@ import { SegmentedChips } from "@/components/ui/segmented-chips";
 import type { StatCardTone } from "@/components/ui/stat-card";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_PAGE_SIZE, PaginationFooter, paginate } from "@/components/ui/pagination-footer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -430,6 +431,7 @@ function RoomsContent() {
   const queryClient = useQueryClient();
   const { activeHotelId, can } = useAuth();
   const [view, setView] = useState<"grid" | "table">("grid");
+  const [tablePage, setTablePage] = useState(1);
 
   // ?filter=<bucket> deep link — the dashboard's room-status cards land here
   // pre-filtered (client 9-08 item 17). Legacy raw-status params are mapped.
@@ -461,7 +463,9 @@ function RoomsContent() {
     refetchOnWindowFocus: true,
   });
 
-  /** Room counts per BUCKET (shared partition — redesign 15/09). */
+  useEffect(() => {
+    setTablePage(1);
+  }, [gridFilter, view]);
   const bucketCounts = useMemo(() => {
     const counts: Partial<Record<RoomBucket, number>> = {};
     for (const room of rooms.data?.items ?? []) {
@@ -695,70 +699,82 @@ function RoomsContent() {
             )}
 
             {/* Table view */}
-            {view === "table" && (
+            {view === "table" && (() => {
+              const filteredRooms = (rooms.data?.items ?? []).filter(
+                (room) => gridFilter === "all" || roomBucket(room) === gridFilter,
+              );
+              return (
             <div className="rounded-lg border bg-card">
               {rooms.isLoading && <TableSkeleton rows={6} />}
               {rooms.isError && <ErrorRow onRetry={() => rooms.refetch()} />}
-              {rooms.data && rooms.data.items.length === 0 && (
+              {rooms.data && filteredRooms.length === 0 && (
                 <p className="p-10 text-center text-sm text-muted-foreground">
                   {t("noRooms")}
                 </p>
               )}
-              {rooms.data && rooms.data.items.length > 0 && (
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-navy-900 hover:bg-navy-900">
-                      <TableHead className="text-white">{t("roomNumber")}</TableHead>
-                      <TableHead className="text-white">{t("floor")}</TableHead>
-                      <TableHead className="text-white">{t("roomType")}</TableHead>
-                      <TableHead className="text-white">{t("amenities")}</TableHead>
-                      <TableHead className="text-white">{t("status")}</TableHead>
-                      <TableHead className="text-right text-white">
-                        {tc("actions")}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rooms.data.items
-                      .filter((room) => gridFilter === "all" || roomBucket(room) === gridFilter)
-                      .map((room) => (
-                      <TableRow key={room.id}>
-                        <TableCell className="font-medium">{room.room_number}</TableCell>
-                        <TableCell>{room.floor ?? "—"}</TableCell>
-                        <TableCell>{room.room_type_name}</TableCell>
-                        <TableCell className="max-w-52 truncate text-muted-foreground">
-                          {room.amenities.join(", ") || "—"}
-                        </TableCell>
-                        <TableCell>
-                          <RoomStatusCell room={room} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {can(PERMISSIONS.roomsUpdateStatus) && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted"
-                                aria-label={t("changeStatus")}
-                              >
-                                <MoreVertical className="size-4" aria-hidden />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-64 rounded-xl border border-border shadow-lg">
-                                <RoomStatusMenuItems
-                                  room={room}
-                                  onSelectStatus={(status) => handleSelectStatus(room, status)}
-                                  onCheckIn={() => router.push("/checkin")}
-                                  onCheckOut={(bookingId) => router.push(`/checkout?booking=${bookingId}`)}
-                                />
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </TableCell>
+              {rooms.data && filteredRooms.length > 0 && (
+                <>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-navy-900 hover:bg-navy-900">
+                        <TableHead className="text-white">{t("roomNumber")}</TableHead>
+                        <TableHead className="text-white">{t("floor")}</TableHead>
+                        <TableHead className="text-white">{t("roomType")}</TableHead>
+                        <TableHead className="text-white">{t("amenities")}</TableHead>
+                        <TableHead className="text-white">{t("status")}</TableHead>
+                        <TableHead className="text-right text-white">
+                          {tc("actions")}
+                        </TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {paginate(filteredRooms, tablePage, DEFAULT_PAGE_SIZE)
+                        .map((room) => (
+                        <TableRow key={room.id}>
+                          <TableCell className="font-medium">{room.room_number}</TableCell>
+                          <TableCell>{room.floor ?? "—"}</TableCell>
+                          <TableCell>{room.room_type_name}</TableCell>
+                          <TableCell className="max-w-52 truncate text-muted-foreground">
+                            {room.amenities.join(", ") || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <RoomStatusCell room={room} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {can(PERMISSIONS.roomsUpdateStatus) && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted"
+                                  aria-label={t("changeStatus")}
+                                >
+                                  <MoreVertical className="size-4" aria-hidden />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-64 rounded-xl border border-border shadow-lg">
+                                  <RoomStatusMenuItems
+                                    room={room}
+                                    onSelectStatus={(status) => handleSelectStatus(room, status)}
+                                    onCheckIn={() => router.push("/checkin")}
+                                    onCheckOut={(bookingId) => router.push(`/checkout?booking=${bookingId}`)}
+                                  />
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <PaginationFooter
+                    page={tablePage}
+                    total={filteredRooms.length}
+                    pageSize={DEFAULT_PAGE_SIZE}
+                    onPageChange={setTablePage}
+                  />
+                </>
               )}
             </div>
-            )}
+              );
+            })()}
         </div>
       </main>
 

@@ -9,7 +9,7 @@ import { AdvanceBookingVoucherModal } from "@/components/stay/advance-booking-vo
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { fmtApiDate, fmtINR } from "@/lib/formatting";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PaginationFooter, paginate } from "@/components/ui/pagination-footer";
+import { DEFAULT_PAGE_SIZE, PaginationFooter, paginate } from "@/components/ui/pagination-footer";
 import { DataTable } from "@/components/ui/data-table";
 import { FilterBar } from "@/components/ui/filter-bar";
 import {
@@ -309,7 +309,7 @@ function AdvanceBookingsContent() {
         >
           {/* No <TableBody> wrapper — DataTable provides it (nested tbody breaks layout) */}
           {!isLoading && !isError &&
-              paginate(items, page, 10).map((booking) => (
+              paginate(items, page, DEFAULT_PAGE_SIZE).map((booking) => (
                   <TableRow key={booking.id}>
                     <TableCell className="font-medium">{booking.booking_number}</TableCell>
                     <TableCell>
@@ -408,7 +408,7 @@ function AdvanceBookingsContent() {
           <PaginationFooter
             page={page}
             total={items.length}
-            pageSize={10}
+            pageSize={DEFAULT_PAGE_SIZE}
             onPageChange={setPage}
           />
         )}

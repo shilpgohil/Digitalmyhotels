@@ -279,7 +279,7 @@ function RestaurantBillingContent() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginate(filteredItems, page, 10).map((item, idx) => (
+                  {paginate(filteredItems, page, 20).map((item, idx) => (
                     <TableRow key={`${item.booking_number}-${item.charged_on}-${idx}`}>
                       <TableCell className="font-medium">{item.booking_number}</TableCell>
                       <TableCell>{item.guest_name}</TableCell>
@@ -300,7 +300,7 @@ function RestaurantBillingContent() {
               <PaginationFooter
                 page={page}
                 total={filteredItems.length}
-                pageSize={10}
+                pageSize={20}
                 onPageChange={setPage}
               />
             </div>

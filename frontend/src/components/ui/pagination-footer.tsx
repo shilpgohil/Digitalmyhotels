@@ -4,25 +4,31 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export const DEFAULT_PAGE_SIZE = 20;
+
 /**
  * Slice a full client-side list down to the rows for a (1-based) page.
  * Out-of-range pages are clamped to the last available page.
  */
-export function paginate<T>(items: T[], page: number, pageSize: number): T[] {
+export function paginate<T>(
+  items: T[],
+  page: number,
+  pageSize: number = DEFAULT_PAGE_SIZE,
+): T[] {
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const current = Math.min(Math.max(1, page), totalPages);
   return items.slice((current - 1) * pageSize, current * pageSize);
 }
 
 /**
- * Client-side pagination footer — same pattern as the current-guests page:
+ * Client-side or server-backed pagination footer —
  * "Showing X to Y of Z entries" + Previous / Page N of M / Next.
- * Renders nothing when everything fits on a single page.
+ * Renders nothing when total fits on a single page (<= pageSize).
  */
 export function PaginationFooter({
   page,
   total,
-  pageSize,
+  pageSize = DEFAULT_PAGE_SIZE,
   onPageChange,
   className,
 }: {
@@ -30,7 +36,7 @@ export function PaginationFooter({
   page: number;
   /** Total number of rows across all pages. */
   total: number;
-  pageSize: number;
+  pageSize?: number;
   onPageChange: (page: number) => void;
   className?: string;
 }) {

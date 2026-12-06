@@ -2,7 +2,7 @@
 
 /** /staff/leaves — leave request approvals (owner/manager decide). */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { PartnerHeader } from "@/components/layout/partner-header";
 import { Button } from "@/components/ui/button";
 import { SegmentedChips } from "@/components/ui/segmented-chips";
 import { DataTable } from "@/components/ui/data-table";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/feedback/status-badge";
 import { ConfirmDialog, useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -38,18 +39,25 @@ function LeavesContent() {
   const queryClient = useQueryClient();
 
   const [status, setStatus] = useState<string>("pending");
+  const [page, setPage] = useState(1);
   const [rejectTarget, setRejectTarget] = useState<LeaveOut | null>(null);
   const rejectConfirm = useConfirmDialog();
   const canDecide = can(PERMISSIONS.staffLeavesDecide);
 
   const leaves = useQuery({
-    queryKey: ["staff-leaves", activeHotelId, status],
+    queryKey: ["staff-leaves", activeHotelId, status, page],
     queryFn: () =>
       api<LeaveListOut>(
-        `/api/v1/staff/leaves?limit=100${status !== "all" ? `&status=${status}` : ""}`,
+        `/api/v1/staff/leaves?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${status !== "all" ? `&status=${status}` : ""}`,
       ),
     enabled: !!activeHotelId,
   });
+
+  useEffect(() => {
+    const total = leaves.data?.total ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
+    if (page > totalPages) setPage(totalPages);
+  }, [leaves.data?.total, page]);
 
   const decideMutation = useMutation({
     mutationFn: ({
@@ -88,7 +96,10 @@ function LeavesContent() {
               { value: "all", label: t("statusAll") },
             ]}
             value={status}
-            onChange={setStatus}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
           />
         </div>
 
@@ -178,6 +189,16 @@ function LeavesContent() {
             </TableRow>
           ))}
         </DataTable>
+        {leaves.data && leaves.data.total > DEFAULT_PAGE_SIZE && (
+          <div className="mt-2 rounded-lg border bg-card">
+            <PaginationFooter
+              page={page}
+              total={leaves.data.total}
+              pageSize={DEFAULT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
 
         <ConfirmDialog
           open={rejectConfirm.open}

@@ -223,7 +223,7 @@ function TeamContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginate(team.data.items, page, 10).map((member) => (
+                {paginate(team.data.items, page, 20).map((member) => (
                   <TableRow key={member.membership_id}>
                     <TableCell className="font-medium">
                       {member.staff_profile_id ? (
@@ -343,7 +343,7 @@ function TeamContent() {
             <PaginationFooter
               page={page}
               total={team.data.items.length}
-              pageSize={10}
+              pageSize={20}
               onPageChange={setPage}
             />
           )}

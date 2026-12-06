@@ -22,7 +22,8 @@ from app.services.assistant.domain_agents import (
 from app.services.assistant.groq_client import GroqClient
 from app.services.assistant.temporal import TemporalAnchor, build_temporal_anchor
 
-_MAX_TOOL_ROUNDS = 3
+_MAX_TOOL_ROUNDS = 2
+_MAX_TOOL_CONTEXT_CHARS = 14000
 
 _DEFAULT_SUGGESTIONS = [
     "Show available rooms tonight",
@@ -68,12 +69,58 @@ def _build_system_prompt(
         "and guest counts strictly in live tool outputs — never invent, extrapolate, or guess "
         "any price, plan feature, or figure not returned by a tool. If a detail is missing from "
         "tool output, state clearly that it is not available.\n"
-        "3. Keep answers crisp, structured, and scannable for a busy hotel owner. Inside "
-        "Markdown tables, keep cells concise without HTML tags like <br>.\n"
+        "3. Keep answers crisp, structured, and scannable for a busy hotel owner. "
+        "NEVER output raw HTML tags (<br>, <br/>, <b>, <strong>, <ul>, <ol>, <li>, <p>) "
+        "anywhere in your response or Markdown table cells; inside table cells separate "
+        "multiple items cleanly with commas or semicolons.\n"
         "4. Never expose raw encrypted IDs or sensitive credentials.\n\n"
         f"THREAD ENTITY MEMORY: {mem_block}\n"
         f"ACTIVE SCREEN CONTEXT: {ctx_block}\n"
     )
+
+
+def _build_plain_stream_messages(llm_messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse tool_calls/tool messages into the single initial system message."""
+    tool_context_parts: list[str] = []
+    non_system: list[dict[str, Any]] = []
+    system_content = ""
+
+    for msg in llm_messages:
+        role = str(msg.get("role") or "")
+        if role == "assistant" and msg.get("tool_calls"):
+            continue
+        if role == "tool":
+            text = str(msg.get("content") or "").strip()
+            if text:
+                tool_context_parts.append(text)
+            continue
+        if role == "system":
+            text = str(msg.get("content") or "").strip()
+            if text:
+                system_content = f"{system_content}\n\n{text}".strip() if system_content else text
+            continue
+        text = str(msg.get("content") or "").strip()
+        if not text:
+            continue
+        if non_system and non_system[-1]["role"] == role:
+            non_system[-1] = {"role": role, "content": f"{non_system[-1]['content']}\n{text}"}
+        else:
+            non_system.append({"role": role, "content": text})
+
+    if tool_context_parts:
+        joined_tools = "\n---\n".join(tool_context_parts)
+        if len(joined_tools) > _MAX_TOOL_CONTEXT_CHARS:
+            joined_tools = f"{joined_tools[: _MAX_TOOL_CONTEXT_CHARS - 3]}..."
+        tool_block = f"LIVE HOTEL TOOL RESULTS (use these exact facts and numbers):\n{joined_tools}"
+        system_content = (
+            f"{system_content}\n\n{tool_block}".strip() if system_content else tool_block
+        )
+
+    result: list[dict[str, Any]] = []
+    if system_content:
+        result.append({"role": "system", "content": system_content})
+    result.extend(non_system)
+    return result
 
 
 async def stream_assistant_turn(
@@ -133,17 +180,19 @@ async def stream_assistant_turn(
                     messages=llm_messages,
                     tools=allowed_tools,
                 )
-            except AppError:
+            except AppError as exc:
                 if _round > 0:
-                    # We already fetched live tool data in an earlier round; fall
-                    # back cleanly to stream_answer without tools so the owner gets
-                    # their answer instead of an upstream tool-round error.
+                    # We already fetched live tool data in an earlier round; give the
+                    # rate-limit bucket a short breather before streaming final prose.
+                    if exc.code == "assistant_rate_limited":
+                        await asyncio.sleep(0.8)
                     break
                 raise
             tokens_used += res.total_tokens
 
             if not res.tool_calls:
-                direct_answer = res.content
+                if res.content.strip() or _round == 0:
+                    direct_answer = res.content
                 break
 
             # Sanitize tool_calls to strict OpenAI/Groq schema before Round 2
@@ -232,31 +281,10 @@ async def stream_assistant_turn(
                 yield _sse_frame("delta", {"text": piece})
                 await asyncio.sleep(0.015)
         else:
-            # Convert tool_calls + role="tool" messages into plain text context
-            # so stream_answer (which omits `tools`) never triggers a Groq 400
-            # tool_use_failed / missing-tools rejection on primary or fallback models.
-            tool_context_parts: list[str] = []
-            plain_messages: list[dict[str, Any]] = []
-            for m in llm_messages:
-                role = m.get("role")
-                if role == "assistant" and m.get("tool_calls"):
-                    continue
-                if role == "tool":
-                    tool_context_parts.append(str(m.get("content") or ""))
-                    continue
-                plain_messages.append(m)
-
-            if tool_context_parts:
-                plain_messages.insert(
-                    1,
-                    {
-                        "role": "system",
-                        "content": (
-                            "LIVE HOTEL TOOL RESULTS (use these exact facts and numbers):\n"
-                            + "\n---\n".join(tool_context_parts)
-                        ),
-                    },
-                )
+            # Merge tool_calls + role="tool" messages into the single initial system
+            # message so strict chat templates never see two consecutive `system`
+            # roles or orphan `tool` turns when `stream_answer` omits `tools`.
+            plain_messages = _build_plain_stream_messages(llm_messages)
 
             async for delta, stream_tokens in client.stream_answer(
                 messages=plain_messages,

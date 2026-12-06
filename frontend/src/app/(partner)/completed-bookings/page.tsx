@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/data-table";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { SegmentedChips } from "@/components/ui/segmented-chips";
 import {
@@ -55,7 +56,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 type CompletedStatus = "checked_out" | "cancelled" | "no_show";
 type QuickRange = "all" | "today" | "last5" | "month" | "year";
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /** `DD/MM/YYYY` plus `, HH:MM` when a time is present (no dangling comma). */
 function fmtApiDateTime(date: string, time?: string | null): string {
@@ -1004,24 +1005,13 @@ function CompletedBookingsContent() {
         </DataTable>
 
         {bookings.data && bookings.data.total > PAGE_SIZE && (
-          <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
-            <span>
-              {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, bookings.data.total)}{" "}
-              {tc("of")} {bookings.data.total}
-            </span>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                {tc("previous")}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={(page + 1) * PAGE_SIZE >= bookings.data.total}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                {tc("next")}
-              </Button>
-            </div>
+          <div className="mt-2 rounded-lg border bg-card">
+            <PaginationFooter
+              page={page + 1}
+              total={bookings.data.total}
+              pageSize={PAGE_SIZE}
+              onPageChange={(p) => setPage(p - 1)}
+            />
           </div>
         )}
 

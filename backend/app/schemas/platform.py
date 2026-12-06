@@ -181,6 +181,10 @@ class SubscriptionOut(ORMModel):
     id: UUID
     hotel_id: UUID
     plan_id: UUID
+    plan_name: str | None = None
+    plan_code: str | None = None
+    plan_price: Decimal | None = None
+    plan_duration_days: int | None = None
     status: str
     start_date: date
     expiry_date: date

@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { ConfirmDialog, useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PaginationFooter, paginate } from "@/components/ui/pagination-footer";
+import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
 import {
   Dialog,
   DialogClose,
@@ -87,14 +87,24 @@ function InvoicesContent() {
   /** Scroll target for the preview card. */
   const previewRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    setPage(1);
+  }, [bookingParam]);
+
   const invoices = useQuery({
-    queryKey: ["invoices", activeHotelId, bookingParam],
+    queryKey: ["invoices", activeHotelId, bookingParam, page],
     queryFn: () =>
       api<ListOut<InvoiceOut>>(
-        `/api/v1/invoices?limit=50${bookingParam ? `&booking_id=${bookingParam}` : ""}`,
+        `/api/v1/invoices?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${bookingParam ? `&booking_id=${bookingParam}` : ""}`,
       ),
     enabled: !!activeHotelId,
   });
+
+  useEffect(() => {
+    const total = invoices.data?.total ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE));
+    if (page > totalPages) setPage(totalPages);
+  }, [invoices.data?.total, page]);
 
   const hotel = useQuery({
     queryKey: ["hotel", activeHotelId],
@@ -420,7 +430,7 @@ function InvoicesContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginate(invoices.data.items, page, 10).map((inv) => (
+                {invoices.data.items.map((inv) => (
                   <TableRow
                     key={inv.id}
                     className={inv.id === selectedId ? "bg-muted/50" : undefined}
@@ -489,8 +499,8 @@ function InvoicesContent() {
           {invoices.data && invoices.data.items.length > 0 && (
             <PaginationFooter
               page={page}
-              total={invoices.data.items.length}
-              pageSize={10}
+              total={invoices.data.total}
+              pageSize={DEFAULT_PAGE_SIZE}
               onPageChange={setPage}
             />
           )}

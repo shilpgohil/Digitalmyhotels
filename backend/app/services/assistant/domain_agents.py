@@ -1074,6 +1074,19 @@ async def _exec_config_audit(
 # ── OpenAI/Groq Tool Registry (Pruned by Permission + access_mode) ───────────
 
 
+def _strip_schema_titles(node: Any) -> Any:
+    """Recursively strip verbose Pydantic `title` keys to reduce LLM tool token burn."""
+    if isinstance(node, dict):
+        return {
+            k: _strip_schema_titles(v)
+            for k, v in node.items()
+            if k != "title"
+        }
+    if isinstance(node, list):
+        return [_strip_schema_titles(item) for item in node]
+    return node
+
+
 def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
     """Build Groq/OpenAI tool specs filtered by tenant permissions & access_mode."""
     tools: list[dict[str, Any]] = []
@@ -1090,7 +1103,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "time-aware availability for dates, room types/tariffs, "
                         "housekeeping tasks, maintenance, and room utilization."
                     ),
-                    "parameters": RoomsHkInput.model_json_schema(),
+                    "parameters": _strip_schema_titles(RoomsHkInput.model_json_schema()),
                 },
             }
         )
@@ -1107,7 +1120,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "target_date (YYYY-MM-DD), overdue checkouts, missed arrivals, "
                         "and guest directory lookup."
                     ),
-                    "parameters": BookingsStayInput.model_json_schema(),
+                    "parameters": _strip_schema_titles(BookingsStayInput.model_json_schema()),
                 },
             }
         )
@@ -1123,7 +1136,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "revenue & occupancy reports, payment summaries (Cash/UPI/Card), "
                         "billing history, tax invoices, GST summaries, and restaurant/food billing."
                     ),
-                    "parameters": FinanceGstInput.model_json_schema(),
+                    "parameters": _strip_schema_titles(FinanceGstInput.model_json_schema()),
                 },
             }
         )
@@ -1140,7 +1153,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "Read daily closing snapshot (cash balance, revenue, refunds, dues), "
                         "shift handovers, and hotel expense summaries/entries."
                     ),
-                    "parameters": OpsExpensesInput.model_json_schema(),
+                    "parameters": _strip_schema_titles(OpsExpensesInput.model_json_schema()),
                 },
             }
         )
@@ -1155,7 +1168,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "Read today's staff attendance, late/absent anomalies, "
                         "staff leave requests, and full staff directory/roles/shifts."
                     ),
-                    "parameters": WorkforceInput.model_json_schema(),
+                    "parameters": _strip_schema_titles(WorkforceInput.model_json_schema()),
                 },
             }
         )
@@ -1172,7 +1185,7 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "status, all available subscription plans & exact prices, "
                         "recent hotel notifications, and recent audit activity logs."
                     ),
-                    "parameters": ConfigAuditInput.model_json_schema(),
+                    "parameters": _strip_schema_titles(ConfigAuditInput.model_json_schema()),
                 },
             }
         )

@@ -17,7 +17,8 @@ from app.models.assistant import AssistantMessage, AssistantThread
 _BOOKING_NUM_RE = re.compile(r"\b[A-Z]{2,5}-\d{1,8}\b")
 _ROOM_NUM_RE = re.compile(r"\b(?:room\s*#?|rm\s*)(\d{1,4}[A-Z]?)\b", re.IGNORECASE)
 
-_CONTEXT_WINDOW_MESSAGES = 10
+_CONTEXT_WINDOW_MESSAGES = 6
+_OLDER_TURN_CHAR_LIMIT = 450
 
 
 def build_thread_title(first_message: str) -> str:
@@ -200,7 +201,7 @@ async def load_prompt_window(
     db: AsyncSession,
     thread: AssistantThread,
 ) -> list[dict[str, str]]:
-    """Return last `_CONTEXT_WINDOW_MESSAGES` turns formatted for Groq messages[]."""
+    """Return last `_CONTEXT_WINDOW_MESSAGES` alternating turns, compacting older replies."""
     rows = (
         await db.execute(
             select(AssistantMessage)
@@ -210,7 +211,29 @@ async def load_prompt_window(
         )
     ).scalars().all()
     ordered = list(reversed(rows))
-    return [{"role": m.role, "content": m.content} for m in ordered if m.content]
+    return compact_history_messages([(m.role, m.content) for m in ordered if m.content])
+
+
+def compact_history_messages(raw_turns: list[tuple[str, str]]) -> list[dict[str, str]]:
+    """Normalize role alternation and truncate older verbose assistant replies."""
+    cleaned: list[dict[str, str]] = []
+    total = len(raw_turns)
+    for idx, (role, content) in enumerate(raw_turns):
+        norm_role = "assistant" if role == "assistant" else "user"
+        text = content.strip()
+        if not text:
+            continue
+        # Preserve the latest turn pair verbatim; compact older assistant tables/prose.
+        is_recent = idx >= total - 2
+        if norm_role == "assistant" and not is_recent and len(text) > _OLDER_TURN_CHAR_LIMIT:
+            text = f"{text[: _OLDER_TURN_CHAR_LIMIT - 3].rstrip()}..."
+
+        if cleaned and cleaned[-1]["role"] == norm_role:
+            cleaned[-1]["content"] = f"{cleaned[-1]['content']}\n{text}"
+        else:
+            cleaned.append({"role": norm_role, "content": text})
+
+    return cleaned
 
 
 async def persist_turn(

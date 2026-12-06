@@ -22,11 +22,13 @@ const STARTER_PROMPTS = [
 
 function ConversationBody({
   compact = false,
+  interactive = true,
   onNavigate,
   onVoiceChange,
   onInputFocus,
 }: {
   readonly compact?: boolean;
+  readonly interactive?: boolean;
   readonly onNavigate?: () => void;
   readonly onVoiceChange: (v: boolean) => void;
   readonly onInputFocus?: () => void;
@@ -185,7 +187,7 @@ function ConversationBody({
             "linear-gradient(to top, rgba(255,255,255,0.92) 55%, rgba(255,255,255,0) 100%)",
         }}
       >
-        <div className="pointer-events-auto">
+        <div className={interactive ? "pointer-events-auto" : "pointer-events-none"}>
           <AssistantComposer
             compact={compact}
             isStreaming={isStreaming}
@@ -377,12 +379,18 @@ export function AssistantShell() {
       <aside
         aria-label={t("title")}
         aria-hidden={!isOpen}
+        inert={!isOpen || undefined}
         className={cn(
-          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[490px] xl:w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] will-change-transform transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "pg-liquid-glass pg-glass-grain fixed top-4 right-4 bottom-4 z-40 hidden lg:flex w-[490px] xl:w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] will-change-transform",
           isOpen
-            ? "pointer-events-auto translate-x-0 opacity-100"
-            : "pointer-events-none translate-x-6 opacity-0",
+            ? "visible pointer-events-auto translate-x-0 opacity-100"
+            : "invisible pointer-events-none translate-x-6 opacity-0",
         )}
+        style={{
+          transition: isOpen
+            ? "transform 250ms cubic-bezier(0.22,1,0.36,1), opacity 250ms cubic-bezier(0.22,1,0.36,1), visibility 0s linear 0ms"
+            : "transform 250ms cubic-bezier(0.22,1,0.36,1), opacity 250ms cubic-bezier(0.22,1,0.36,1), visibility 0s linear 250ms",
+        }}
       >
         <FluidShaderBg active={isOpen} boost={boostShader} />
 
@@ -435,6 +443,7 @@ export function AssistantShell() {
 
         <div className="relative z-10 flex-1 min-h-0 flex flex-col">
           <ConversationBody
+            interactive={isOpen}
             onVoiceChange={setVoiceActive}
             onNavigate={() => setOpen(false)}
           />
@@ -444,10 +453,16 @@ export function AssistantShell() {
       {/* ── Mobile Tri-State Pearl Glass Bottom Sheet (< 1024px) ─────────── */}
       <div
         aria-hidden={!mobileOpen}
+        inert={!mobileOpen || undefined}
         className={cn(
-          "lg:hidden fixed inset-0 z-40 transition-opacity duration-250",
-          mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+          "lg:hidden fixed inset-0 z-40",
+          mobileOpen ? "visible pointer-events-auto opacity-100" : "invisible pointer-events-none opacity-0",
         )}
+        style={{
+          transition: mobileOpen
+            ? "opacity 250ms ease, visibility 0s linear 0ms"
+            : "opacity 250ms ease, visibility 0s linear 250ms",
+        }}
       >
         <div
           onClick={() => setMobileSnap("closed")}
@@ -532,6 +547,7 @@ export function AssistantShell() {
           <div className="relative z-10 flex-1 min-h-0 flex flex-col">
             <ConversationBody
               compact
+              interactive={mobileOpen}
               onVoiceChange={setVoiceActive}
               onNavigate={() => setMobileSnap("closed")}
             />

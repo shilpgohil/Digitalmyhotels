@@ -164,7 +164,7 @@ function DailyClosingContent() {
             <ul className="space-y-2 text-sm">
               {/* Each history row shows its numbers (client 16/09: "Not Show
                   Detail" — a bare date + Open/Closed told staff nothing). */}
-              {paginate(history.data, historyPage, 10).map((h) => (
+              {paginate(history.data, historyPage, 20).map((h) => (
                 <li key={h.id} className="rounded-lg border bg-card px-4 py-3">
                   <div className="flex items-center justify-between">
                     <span className="font-medium">{fmtApiDate(h.business_date)}</span>
@@ -192,7 +192,7 @@ function DailyClosingContent() {
             <PaginationFooter
               page={historyPage}
               total={history.data.length}
-              pageSize={10}
+              pageSize={20}
               onPageChange={setHistoryPage}
               className="border-t-0 px-0"
             />

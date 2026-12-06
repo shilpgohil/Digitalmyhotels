@@ -12,7 +12,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { fmtDateTime } from "@/lib/formatting";
 import type { HotelAdminListOut } from "@/types/money";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 
 function RegistrationsContent() {
   const t = useTranslations("admin");
