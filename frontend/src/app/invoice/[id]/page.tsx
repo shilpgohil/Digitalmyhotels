@@ -372,27 +372,27 @@ export default function PublicInvoicePage({
           </div>
 
           {/* Action buttons */}
-          <div className="p-5 sm:p-7 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden">
+          <div className="p-5 sm:p-7 bg-slate-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
             <p className="text-xs text-slate-500">
               Need a physical copy? Download the official PDF or print directly.
             </p>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => window.open(`/invoice/${id}?print=1`, "_blank", "noopener,noreferrer")}
-                className="gap-2 flex-1 sm:flex-initial"
+                className="gap-2 w-full sm:w-auto justify-center"
               >
-                <Printer className="size-4" />
+                <Printer className="size-4 shrink-0" />
                 Print
               </Button>
               <Button
                 type="button"
                 onClick={handleDownloadPdf}
                 disabled={downloading}
-                className="gap-2 bg-navy-950 hover:bg-navy-900 text-white flex-1 sm:flex-initial"
+                className="gap-2 bg-navy-950 hover:bg-navy-900 text-white w-full sm:w-auto justify-center"
               >
-                <Download className="size-4 text-gold-400" />
+                <Download className="size-4 text-gold-400 shrink-0" />
                 {downloading ? "Opening & Downloading..." : "Download Official PDF"}
               </Button>
             </div>
