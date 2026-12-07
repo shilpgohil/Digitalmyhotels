@@ -143,6 +143,16 @@ export function fmtInvoiceINR(value: string | number | null | undefined): string
   })}`;
 }
 
+/** Format a numeric amount string for editable form inputs without `.00` clutter. */
+export function fmtInputAmount(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "";
+  const raw = String(value).trim();
+  const n = Number.parseFloat(raw);
+  if (!Number.isFinite(n)) return raw;
+  if (Math.abs(n - Math.trunc(n)) < 0.001) return String(Math.trunc(n));
+  return Number(n.toFixed(2)).toString();
+}
+
 /**
  * Format a UTC ISO datetime as a full locale-aware string → "31 Aug 2026, 14:30:05".
  * Use for audit logs and other verbose displays.

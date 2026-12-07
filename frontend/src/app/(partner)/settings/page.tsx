@@ -23,7 +23,7 @@ import { ApiError, API_BASE } from "@/lib/api/client";
 import { getAccessToken } from "@/lib/auth/session";
 import { compressLogo } from "@/lib/compress-image";
 import { useImageEditor } from "@/components/media/image-editor";
-import { fmtINR } from "@/lib/formatting";
+import { fmtINR, fmtInputAmount } from "@/lib/formatting";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { cn } from "@/lib/utils";
 import { invalidateHotelSettings } from "@/lib/query-invalidation";
@@ -458,7 +458,7 @@ function PoliciesForm() {
             type="number"
             min={0}
             step="1"
-            defaultValue={data.early_checkin_fee_per_hour}
+            defaultValue={fmtInputAmount(data.early_checkin_fee_per_hour)}
             disabled={readOnly}
           />
         </div>
@@ -470,7 +470,7 @@ function PoliciesForm() {
             type="number"
             min={0}
             step="1"
-            defaultValue={data.late_checkout_fee_per_hour}
+            defaultValue={fmtInputAmount(data.late_checkout_fee_per_hour)}
             disabled={readOnly}
           />
         </div>

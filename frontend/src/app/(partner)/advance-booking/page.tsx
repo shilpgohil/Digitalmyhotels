@@ -414,6 +414,15 @@ function AdvanceBookingContent() {
     staleTime: 5 * 60_000,
   });
 
+  // Pre-fill default check-in / check-out times from the hotel's configured
+  // settings (fallback 12:00 / 11:00) without clobbering staff edits.
+  useEffect(() => {
+    const s = settings.data;
+    if (!s) return;
+    setCheckInTime((prev) => prev || s.check_in_time?.slice(0, 5) || "12:00");
+    setCheckOutTime((prev) => prev || s.check_out_time?.slice(0, 5) || "11:00");
+  }, [settings.data]);
+
   // ── Day use (same-day stay) — valid when both times are set and check-out
   // is after check-in; billed as ceil(hours) × room_type hourly rate
   // (fallback: full-night base price when the room type has no hourly rate).
@@ -789,24 +798,24 @@ function AdvanceBookingContent() {
                     { label: t("idType"), value: pgIdType },
                     { label: t("idNumberShort"), value: pgIdNumber ? `••••${pgIdNumber.slice(-4)}` : null },
                   ].filter((row) => !!row.value).length > 0 && (
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border bg-white px-3 py-2.5 sm:grid-cols-3">
-                      {[
-                        { label: t("fieldGender"), value: pgGender },
-                        { label: t("fieldDob"), value: pgDob },
-                        { label: t("fieldAddress"), value: pgAddress },
-                        { label: t("fieldCity"), value: pgCity },
-                        { label: t("fieldState"), value: pgState },
-                        { label: t("pincode"), value: pgPostalCode },
-                        { label: t("idType"), value: pgIdType },
-                        { label: t("idNumberShort"), value: pgIdNumber ? `••••${pgIdNumber.slice(-4)}` : null },
-                      ].filter((row) => !!row.value).map((row) => (
-                        <div key={row.label} className="min-w-0">
-                          <p className="text-micro font-semibold uppercase tracking-wide text-muted-foreground">{row.label}</p>
-                          <p className="truncate text-xs font-medium" title={row.value ?? ""}>{row.value}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border bg-white px-3 py-2.5 sm:grid-cols-3">
+                        {[
+                          { label: t("fieldGender"), value: pgGender },
+                          { label: t("fieldDob"), value: pgDob },
+                          { label: t("fieldAddress"), value: pgAddress },
+                          { label: t("fieldCity"), value: pgCity },
+                          { label: t("fieldState"), value: pgState },
+                          { label: t("pincode"), value: pgPostalCode },
+                          { label: t("idType"), value: pgIdType },
+                          { label: t("idNumberShort"), value: pgIdNumber ? `••••${pgIdNumber.slice(-4)}` : null },
+                        ].filter((row) => !!row.value).map((row) => (
+                          <div key={row.label} className="min-w-0">
+                            <p className="text-micro font-semibold uppercase tracking-wide text-muted-foreground">{row.label}</p>
+                            <p className="truncate text-xs font-medium" title={row.value ?? ""}>{row.value}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                   {/* "Found by Aadhaar ID" hint + contact override */}
                   {pgWasIdSearch && (
@@ -850,7 +859,7 @@ function AdvanceBookingContent() {
                       label={t("uploadFrontFace")}
                       idType={pgIdType}
                       existingDocId={pgExistingDocs.front}
-                      onOcrResult={() => {}}
+                      onOcrResult={() => { }}
                     />
                     <DocUpload
                       key={`${guest.id}-back`}
@@ -859,7 +868,7 @@ function AdvanceBookingContent() {
                       label={t("uploadBackFace")}
                       idType={pgIdType}
                       existingDocId={pgExistingDocs.back}
-                      onOcrResult={() => {}}
+                      onOcrResult={() => { }}
                     />
                     <DocUpload
                       key={`${guest.id}-selfie`}
@@ -867,7 +876,7 @@ function AdvanceBookingContent() {
                       side="selfie"
                       label={t("selfieCapture")}
                       existingDocId={pgExistingDocs.selfie}
-                      onOcrResult={() => {}}
+                      onOcrResult={() => { }}
                     />
                   </div>
                 </div>
@@ -914,12 +923,12 @@ function AdvanceBookingContent() {
                         onReveal={
                           guest?.id
                             ? async () => {
-                                const res = await api<{ id_number: string | null }>(
-                                  `/api/v1/guests/${guest.id}/reveal-id`,
-                                  { method: "POST" },
-                                );
-                                return res.id_number;
-                              }
+                              const res = await api<{ id_number: string | null }>(
+                                `/api/v1/guests/${guest.id}/reveal-id`,
+                                { method: "POST" },
+                              );
+                              return res.id_number;
+                            }
                             : undefined
                         }
                       />
@@ -1229,15 +1238,15 @@ function AdvanceBookingContent() {
               {/* Card / Net Banking info note — record-only, no POS integration */}
               {(paymentMode === "credit_card" || paymentMode === "debit_card" || paymentMode === "bank_transfer" || paymentMode === "other") &&
                 (parseFloat(advanceAmount) || 0) > 0 && (
-                <p className="flex items-center gap-1.5 rounded-lg border border-info/20 bg-info-bg px-3 py-2 text-label text-info">
-                  <span>ℹ</span>
-                  {paymentMode === "credit_card" || paymentMode === "debit_card"
-                    ? t("abRecordCardNote")
-                    : paymentMode === "bank_transfer"
-                    ? t("abRecordBankNote")
-                    : t("abRecordOtherNote")}
-                </p>
-              )}
+                  <p className="flex items-center gap-1.5 rounded-lg border border-info/20 bg-info-bg px-3 py-2 text-label text-info">
+                    <span>ℹ</span>
+                    {paymentMode === "credit_card" || paymentMode === "debit_card"
+                      ? t("abRecordCardNote")
+                      : paymentMode === "bank_transfer"
+                        ? t("abRecordBankNote")
+                        : t("abRecordOtherNote")}
+                  </p>
+                )}
 
               {/* UPI QR — shown only when UPI is selected and amount > 0 */}
               {showQr && (

@@ -41,7 +41,7 @@ import { invalidateMoney } from "@/lib/query-invalidation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { API_BASE, ApiError } from "@/lib/api/client";
 import { getAccessToken } from "@/lib/auth/session";
-import { fmtINR, localToday } from "@/lib/formatting";
+import { fmtINR, fmtInputAmount, localToday } from "@/lib/formatting";
 import { cn } from "@/lib/utils";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatStatus } from "@/lib/format-status";
@@ -705,7 +705,7 @@ function CorrectPaymentDialog({
   const t = useTranslations("money");
   const tc = useTranslations("common");
   const api = useApi();
-  const [amount, setAmount] = useState(payment.amount);
+  const [amount, setAmount] = useState(() => fmtInputAmount(payment.amount));
   const [reason, setReason] = useState("");
 
   const mutation = useMutation({
@@ -771,7 +771,7 @@ function RefundDialog({
   const t = useTranslations("money");
   const tc = useTranslations("common");
   const api = useApi();
-  const [amount, setAmount] = useState(payment.amount);
+  const [amount, setAmount] = useState(() => fmtInputAmount(payment.amount));
   const [method, setMethod] = useState<string>(
     payment.method === "upi" ? "upi" : "cash",
   );
