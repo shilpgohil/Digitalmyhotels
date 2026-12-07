@@ -79,7 +79,11 @@ def _build_system_prompt(
         "NEVER output raw HTML tags (<br>, <br/>, <b>, <strong>, <ul>, <ol>, <li>, <p>) "
         "anywhere in your response or Markdown table cells; inside table cells separate "
         "multiple items cleanly with commas or semicolons.\n"
-        "4. Never expose raw encrypted IDs or sensitive credentials.\n\n"
+        "4. Never expose raw encrypted IDs or sensitive credentials.\n"
+        "5. HISTORICAL ACCESS: You have FULL read access to all previous months and past dates "
+        "in the database via tool parameters (`from_date`, `to_date`, `business_date`, `on_date`, "
+        "`target_date`). NEVER claim you cannot access previous month or past date data — always "
+        "query the matching tool with exact YYYY-MM-DD dates first.\n\n"
         f"THREAD ENTITY MEMORY: {mem_block}\n"
         f"ACTIVE SCREEN CONTEXT: {ctx_block}\n"
     )
@@ -238,7 +242,7 @@ async def stream_assistant_turn(
                     break
                 # Round 0 failed (e.g. Groq rate-limited) — try deterministic intent routing
                 inferred = (
-                    infer_fallback_tool(body.message, tenant)
+                    infer_fallback_tool(body.message, tenant, anchor=anchor)
                     if exc.code != "assistant_not_configured"
                     else None
                 )

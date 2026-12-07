@@ -292,6 +292,8 @@ async def list_invoices(
     status: str | None = None,
     query: str | None = None,
     booking_id: UUID | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[dict], int]:
@@ -309,6 +311,10 @@ async def list_invoices(
         stmt = stmt.where(Invoice.status == status)
     if booking_id:
         stmt = stmt.where(Invoice.booking_id == booking_id)
+    if from_date:
+        stmt = stmt.where(Invoice.invoice_date >= from_date)
+    if to_date:
+        stmt = stmt.where(Invoice.invoice_date <= to_date)
     if query:
         stmt = stmt.where(Invoice.invoice_number.ilike(f"%{query}%"))
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()

@@ -9,14 +9,15 @@ and dynamically pruned by `Permission` + `access_mode`.
 from __future__ import annotations
 
 import json
+from calendar import monthrange
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Permission
@@ -61,13 +62,71 @@ def _dump(data: Any) -> str:
     return json.dumps(data, default=_json_default, ensure_ascii=True)
 
 
-def _parse_date(raw: str | None, fallback: date) -> date:
+def _parse_date(
+    raw: str | None,
+    fallback: date,
+    *,
+    anchor: TemporalAnchor | None = None,
+    is_end: bool = False,
+) -> date:
     if not raw:
         return fallback
+    cleaned = raw.strip()
+    low = cleaned.lower()
+    if anchor is not None:
+        if low in ("today", "now"):
+            return anchor.hotel_today
+        if low == "yesterday":
+            return anchor.hotel_yesterday
+        if low == "tomorrow":
+            return anchor.hotel_tomorrow
+        if low in ("month_start", "this_month_start"):
+            return anchor.month_start
+        if low in ("prev_month_start", "last_month_start"):
+            return anchor.prev_month_start
+        if low in ("prev_month_end", "last_month_end"):
+            return anchor.prev_month_end
+
+    # YYYY-MM -> first or last calendar day of that month
+    if len(cleaned) == 7 and cleaned[4] == "-":
+        try:
+            y_str, m_str = cleaned.split("-")
+            y, m = int(y_str), int(m_str)
+            day = monthrange(y, m)[1] if is_end else 1
+            return date(y, m, day)
+        except ValueError:
+            return fallback
+
     try:
-        return date.fromisoformat(raw.strip()[:10])
+        return date.fromisoformat(cleaned[:10])
     except ValueError:
-        return fallback
+        pass
+
+    for fmt in ("%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(cleaned[:10], fmt).date()
+        except ValueError:
+            continue
+    return fallback
+
+
+def _date_window(
+    from_raw: str | None,
+    to_raw: str | None,
+    default_from: date,
+    default_to: date,
+    anchor: TemporalAnchor,
+) -> tuple[date, date]:
+    f_date = _parse_date(from_raw, default_from, anchor=anchor, is_end=False)
+    t_fallback = (
+        date(f_date.year, f_date.month, monthrange(f_date.year, f_date.month)[1])
+        if from_raw and not to_raw and len(from_raw.strip()) == 7
+        else default_to
+    )
+    t_date = _parse_date(to_raw, t_fallback, anchor=anchor, is_end=True)
+    if t_date < f_date:
+        t_date = f_date
+    return f_date, t_date
 
 
 def _room_bucket(status: str, arriving_today: bool) -> str:
@@ -101,6 +160,8 @@ class RoomsHkInput(BaseModel):
     )
     check_in_date: str | None = None
     check_out_date: str | None = None
+    from_date: str | None = None
+    to_date: str | None = None
     status_filter: str | None = None
 
 
@@ -112,6 +173,8 @@ class BookingsStayInput(BaseModel):
     status: str | None = None
     query: str | None = None
     target_date: str | None = None
+    from_date: str | None = None
+    to_date: str | None = None
 
 
 class FinanceGstInput(BaseModel):
@@ -141,9 +204,12 @@ class OpsExpensesInput(BaseModel):
 class WorkforceInput(BaseModel):
     action: str = Field(
         default="today_attendance",
-        pattern="^(today_attendance|anomalies|leaves|staff_directory)$",
+        pattern="^(today_attendance|attendance_history|anomalies|leaves|staff_directory)$",
     )
     on_date: str | None = None
+    from_date: str | None = None
+    to_date: str | None = None
+    query: str | None = None
 
 
 class ConfigAuditInput(BaseModel):
@@ -151,6 +217,8 @@ class ConfigAuditInput(BaseModel):
         default="hotel_overview",
         pattern="^(hotel_overview|subscription|notifications|audit_logs)$",
     )
+    from_date: str | None = None
+    to_date: str | None = None
 
 
 # ── Domain Executors ─────────────────────────────────────────────────────────
@@ -274,6 +342,19 @@ async def _exec_rooms_hk(
 
     if args.action == "housekeeping":
         tasks = await housekeeping.list_tasks(db, tenant)
+        if args.from_date or args.to_date:
+            f_date, t_date = _date_window(
+                args.from_date,
+                args.to_date,
+                anchor.prev_month_start,
+                anchor.hotel_today,
+                anchor,
+            )
+            tasks = [
+                tk
+                for tk in tasks
+                if tk.created_at and f_date <= tk.created_at.date() <= t_date
+            ]
         pending_tasks = [t for t in tasks if t.status != "completed"]
         return ToolExecResult(
             tool_name="rooms_hk_domain",
@@ -319,9 +400,10 @@ async def _exec_rooms_hk(
         )
 
     if args.action == "utilization":
-        util = await reports.room_utilization(
-            db, tenant, anchor.month_start, anchor.hotel_today
+        f_date, t_date = _date_window(
+            args.from_date, args.to_date, anchor.month_start, anchor.hotel_today, anchor
         )
+        util = await reports.room_utilization(db, tenant, f_date, t_date)
         return ToolExecResult(
             tool_name="rooms_hk_domain",
             domain_label="Room Utilization",
@@ -438,8 +520,20 @@ async def _exec_bookings_stay(
 
     if args.action == "arrivals_today":
         if args.target_date:
-            t_date = _parse_date(args.target_date, anchor.hotel_today)
+            t_date = _parse_date(args.target_date, anchor.hotel_today, anchor=anchor)
             if t_date != anchor.hotel_today:
+                statuses = (
+                    ("confirmed", "pending")
+                    if t_date > anchor.hotel_today
+                    else (
+                        "pending",
+                        "confirmed",
+                        "checked_in",
+                        "checked_out",
+                        "no_show",
+                        "cancelled",
+                    )
+                )
                 matching = list(
                     (
                         await db.execute(
@@ -447,7 +541,7 @@ async def _exec_bookings_stay(
                             .where(
                                 Booking.hotel_id == tenant.require_hotel(),
                                 Booking.check_in_date == t_date,
-                                Booking.status.in_(("confirmed", "pending")),
+                                Booking.status.in_(statuses),
                             )
                             .order_by(Booking.created_at.asc())
                             .limit(50)
@@ -459,7 +553,7 @@ async def _exec_bookings_stay(
                 b_outs = await bookings.to_out_many(db, matching[:30])
                 return ToolExecResult(
                     tool_name="bookings_stay_domain",
-                    domain_label=f"Arrivals ({t_date.isoformat()})",
+                    domain_label=f"Bookings Check-In ({t_date.isoformat()})",
                     suggestions=["Show today's arrivals", "Check available rooms tonight"],
                     json_text=_dump(
                         {
@@ -527,8 +621,21 @@ async def _exec_bookings_stay(
         )
 
     # list_bookings
+    b_from: date | None = None
+    b_to: date | None = None
+    if args.from_date or args.to_date:
+        b_from, b_to = _date_window(
+            args.from_date, args.to_date, anchor.prev_month_start, anchor.hotel_today, anchor
+        )
     b_list, total = await bookings.list_bookings(
-        db, tenant, status=args.status, query=args.query, limit=30, offset=0
+        db,
+        tenant,
+        status=args.status,
+        query=args.query,
+        from_date=b_from,
+        to_date=b_to,
+        limit=40,
+        offset=0,
     )
     b_outs = await bookings.to_out_many(db, b_list)
     items = [
@@ -608,8 +715,9 @@ async def _exec_finance_gst(
     args: FinanceGstInput,
 ) -> ToolExecResult:
     cards: list[dict[str, Any]] = []
-    f_date = _parse_date(args.from_date, anchor.hotel_today)
-    t_date = _parse_date(args.to_date, anchor.hotel_today)
+    f_date, t_date = _date_window(
+        args.from_date, args.to_date, anchor.hotel_today, anchor.hotel_today, anchor
+    )
 
     if args.action == "checkout_quote" and args.booking_number_or_room:
         booking = await _find_booking_for_quote(db, tenant, args.booking_number_or_room)
@@ -664,7 +772,19 @@ async def _exec_finance_gst(
         )
 
     if args.action == "invoices":
-        inv_list, total = await invoices.list_invoices(db, tenant, limit=25, offset=0)
+        inv_from: date | None = None
+        inv_to: date | None = None
+        if args.from_date or args.to_date:
+            inv_from, inv_to = _date_window(
+                args.from_date,
+                args.to_date,
+                anchor.prev_month_start,
+                anchor.hotel_today,
+                anchor,
+            )
+        inv_list, total = await invoices.list_invoices(
+            db, tenant, from_date=inv_from, to_date=inv_to, limit=40, offset=0
+        )
         return ToolExecResult(
             tool_name="finance_gst_domain",
             domain_label="Tax Invoices",
@@ -762,22 +882,90 @@ async def _exec_ops_expenses(
     anchor: TemporalAnchor,
     args: OpsExpensesInput,
 ) -> ToolExecResult:
+    from app.models.ops import DailyClosing
+
     cards: list[dict[str, Any]] = []
-    b_date = _parse_date(args.business_date, anchor.hotel_today)
+    b_date = _parse_date(args.business_date, anchor.hotel_today, anchor=anchor)
 
     if args.action == "daily_closing":
-        closing = await ops.get_or_open_day(db, tenant, business_date=b_date)
-        backdated = await ops.backdated_payment_stats(db, tenant.require_hotel(), b_date)
+        hotel_id = tenant.require_hotel()
+        backdated = await ops.backdated_payment_stats(db, hotel_id, b_date)
+        existing_row = (
+            await db.execute(
+                select(DailyClosing).where(
+                    DailyClosing.hotel_id == hotel_id, DailyClosing.business_date == b_date
+                )
+            )
+        ).scalar_one_or_none()
+
+        if existing_row is not None and existing_row.status == "closed":
+            closing_data = {
+                "business_date": existing_row.business_date,
+                "status": existing_row.status,
+                "checkins_count": existing_row.checkins_count,
+                "checkouts_count": existing_row.checkouts_count,
+                "current_guests_count": existing_row.current_guests_count,
+                "occupancy_percent": existing_row.occupancy_percent,
+                "cash_collected": existing_row.cash_collected,
+                "upi_collected": existing_row.upi_collected,
+                "total_revenue": existing_row.total_revenue,
+                "total_expenses": existing_row.total_expenses,
+                "refunds_total": existing_row.refunds_total,
+                "dues_total": existing_row.dues_total,
+                "cash_balance": existing_row.cash_balance,
+                "backdated_payments": backdated,
+            }
+        elif b_date < anchor.hotel_today and existing_row is None:
+            # Read-only historical snapshot — do not create stray open rows for past days
+            snap = await ops._snapshot(db, hotel_id, b_date)
+            closing_data = {
+                "business_date": b_date,
+                "status": "not_closed",
+                "checkins_count": snap["checkins_count"],
+                "checkouts_count": snap["checkouts_count"],
+                "current_guests_count": snap["current_guests_count"],
+                "occupancy_percent": snap["occupancy_percent"],
+                "cash_collected": snap["cash_collected"],
+                "upi_collected": snap["upi_collected"],
+                "total_revenue": snap["total_revenue"],
+                "total_expenses": snap["total_expenses"],
+                "refunds_total": snap["refunds_total"],
+                "dues_total": snap["dues_total"],
+                "cash_balance": snap["cash_balance"],
+                "backdated_payments": backdated,
+            }
+        else:
+            closing = await ops.get_or_open_day(db, tenant, business_date=b_date)
+            closing_data = {
+                "business_date": closing.business_date,
+                "status": closing.status,
+                "checkins_count": closing.checkins_count,
+                "checkouts_count": closing.checkouts_count,
+                "current_guests_count": closing.current_guests_count,
+                "occupancy_percent": closing.occupancy_percent,
+                "cash_collected": closing.cash_collected,
+                "upi_collected": closing.upi_collected,
+                "total_revenue": closing.total_revenue,
+                "total_expenses": closing.total_expenses,
+                "refunds_total": closing.refunds_total,
+                "dues_total": closing.dues_total,
+                "cash_balance": closing.cash_balance,
+                "backdated_payments": backdated,
+            }
+
         cards.append(
             {
                 "kind": "ops_snapshot",
                 "title": f"Daily Closing ({b_date.isoformat()})",
                 "data": {
                     "metrics": [
-                        {"label": "Total Revenue", "value": f"Rs. {closing.total_revenue}"},
-                        {"label": "Cash Balance", "value": f"Rs. {closing.cash_balance}"},
-                        {"label": "Paid Expenses", "value": f"Rs. {closing.total_expenses}"},
-                        {"label": "Pending Dues", "value": f"Rs. {closing.dues_total}"},
+                        {"label": "Total Revenue", "value": f"Rs. {closing_data['total_revenue']}"},
+                        {"label": "Cash Balance", "value": f"Rs. {closing_data['cash_balance']}"},
+                        {
+                            "label": "Paid Expenses",
+                            "value": f"Rs. {closing_data['total_expenses']}",
+                        },
+                        {"label": "Pending Dues", "value": f"Rs. {closing_data['dues_total']}"},
                     ],
                     "deep_link": "/daily-closing",
                 },
@@ -788,28 +976,22 @@ async def _exec_ops_expenses(
             domain_label="Daily Closing",
             cards=cards,
             suggestions=["Show today's expense breakdown", "Show shift handovers"],
-            json_text=_dump(
-                {
-                    "business_date": closing.business_date,
-                    "status": closing.status,
-                    "checkins_count": closing.checkins_count,
-                    "checkouts_count": closing.checkouts_count,
-                    "current_guests_count": closing.current_guests_count,
-                    "occupancy_percent": closing.occupancy_percent,
-                    "cash_collected": closing.cash_collected,
-                    "upi_collected": closing.upi_collected,
-                    "total_revenue": closing.total_revenue,
-                    "total_expenses": closing.total_expenses,
-                    "refunds_total": closing.refunds_total,
-                    "dues_total": closing.dues_total,
-                    "cash_balance": closing.cash_balance,
-                    "backdated_payments": backdated,
-                }
-            ),
+            json_text=_dump(closing_data),
         )
 
     if args.action == "shift_handovers":
         handovers = await ops.list_handovers(db, tenant)
+        if args.from_date or args.to_date:
+            f_date, t_date = _date_window(
+                args.from_date,
+                args.to_date,
+                anchor.prev_month_start,
+                anchor.hotel_today,
+                anchor,
+            )
+            handovers = [
+                h for h in handovers if h.created_at and f_date <= h.created_at.date() <= t_date
+            ]
         return ToolExecResult(
             tool_name="ops_expenses_domain",
             domain_label="Shift Handovers",
@@ -825,20 +1007,23 @@ async def _exec_ops_expenses(
                             "confirmed": h.confirmed,
                             "notes": h.notes,
                         }
-                        for h in handovers[:10]
+                        for h in handovers[:15]
                     ],
                 }
             ),
         )
 
     if args.action == "list_expenses":
+        f_date, t_date = _date_window(
+            args.from_date, args.to_date, anchor.month_start, anchor.hotel_today, anchor
+        )
         rows, total = await expenses.list_expenses(
             db,
             tenant,
             status=args.expense_status,
-            from_date=_parse_date(args.from_date, anchor.month_start),
-            to_date=_parse_date(args.to_date, anchor.hotel_today),
-            limit=25,
+            from_date=f_date,
+            to_date=t_date,
+            limit=30,
             offset=0,
         )
         return ToolExecResult(
@@ -846,6 +1031,8 @@ async def _exec_ops_expenses(
             domain_label="Expense Entries",
             json_text=_dump(
                 {
+                    "from_date": f_date,
+                    "to_date": t_date,
                     "total": total,
                     "expenses": [
                         {
@@ -855,21 +1042,31 @@ async def _exec_ops_expenses(
                             "status": e.status,
                             "description": e.description,
                         }
-                        for e in rows[:20]
+                        for e in rows[:25]
                     ],
                 }
             ),
         )
 
     # expense_summary
-    f_date = _parse_date(args.from_date, anchor.month_start)
-    t_date = _parse_date(args.to_date, anchor.hotel_today)
+    f_date, t_date = _date_window(
+        args.from_date, args.to_date, anchor.month_start, anchor.hotel_today, anchor
+    )
     summary = await expenses.expense_summary(db, tenant, from_date=f_date, to_date=t_date)
+    exp_rep = await reports.expenses(db, tenant, f_date, t_date)
+    merged = {
+        **summary,
+        "from_date": f_date,
+        "to_date": t_date,
+        "period_total": exp_rep.total,
+        "by_status": exp_rep.by_status,
+        "by_category": exp_rep.by_category,
+    }
     return ToolExecResult(
         tool_name="ops_expenses_domain",
         domain_label="Expense Summary",
         suggestions=["Show today's daily closing", "Show list of expenses this month"],
-        json_text=_dump(summary),
+        json_text=_dump(merged),
     )
 
 
@@ -879,21 +1076,78 @@ async def _exec_workforce(
     anchor: TemporalAnchor,
     args: WorkforceInput,
 ) -> ToolExecResult:
-    if args.action == "anomalies":
-        anom = await attendance.anomalies(
-            db, tenant, from_date=anchor.hotel_today - timedelta(days=7), to_date=anchor.hotel_today
+    if args.action == "attendance_history":
+        f_date, t_date = _date_window(
+            args.from_date,
+            args.to_date,
+            anchor.month_start,
+            anchor.hotel_today,
+            anchor,
         )
+        rows, total = await attendance.history(
+            db,
+            tenant,
+            from_date=f_date,
+            to_date=t_date,
+            q=args.query,
+            limit=60,
+            offset=0,
+        )
+        late_days = sum(1 for r in rows if (r.late_minutes or 0) > 0)
+        early_days = sum(1 for r in rows if (r.early_out_minutes or 0) > 0)
+        return ToolExecResult(
+            tool_name="workforce_domain",
+            domain_label="Staff Attendance History",
+            suggestions=["Show attendance anomalies last month", "Show staff leaves"],
+            json_text=_dump(
+                {
+                    "from_date": f_date,
+                    "to_date": t_date,
+                    "total_records": total,
+                    "late_entries_in_sample": late_days,
+                    "early_outs_in_sample": early_days,
+                    "records": [r.model_dump() for r in rows[:30]],
+                }
+            ),
+        )
+    if args.action == "anomalies":
+        f_date, t_date = _date_window(
+            args.from_date,
+            args.to_date,
+            anchor.hotel_today - timedelta(days=7),
+            anchor.hotel_today,
+            anchor,
+        )
+        anom = await attendance.anomalies(db, tenant, from_date=f_date, to_date=t_date)
         return ToolExecResult(
             tool_name="workforce_domain",
             domain_label="Attendance Anomalies",
-            json_text=_dump(anom.model_dump()),
+            json_text=_dump({"from_date": f_date, "to_date": t_date, **anom.model_dump()}),
         )
     if args.action == "leaves":
-        leaves, total = await attendance.list_leaves(db, tenant, mine=False, limit=25, offset=0)
+        leaves, total = await attendance.list_leaves(
+            db,
+            tenant,
+            mine=False,
+            limit=50 if (args.from_date or args.to_date) else 25,
+            offset=0,
+        )
+        if args.from_date or args.to_date:
+            f_date, t_date = _date_window(
+                args.from_date,
+                args.to_date,
+                anchor.prev_month_start,
+                anchor.hotel_today,
+                anchor,
+            )
+            leaves = [
+                lv for lv in leaves if lv.to_date >= f_date and lv.from_date <= t_date
+            ]
+            total = len(leaves)
         return ToolExecResult(
             tool_name="workforce_domain",
             domain_label="Staff Leaves",
-            json_text=_dump({"total": total, "leaves": [lv.model_dump() for lv in leaves[:20]]}),
+            json_text=_dump({"total": total, "leaves": [lv.model_dump() for lv in leaves[:25]]}),
         )
     if args.action == "staff_directory":
         staff_list, total = await staff.list_staff(db, tenant, limit=50, offset=0)
@@ -920,12 +1174,12 @@ async def _exec_workforce(
             ),
         )
 
-    on_d = _parse_date(args.on_date, anchor.hotel_today)
+    on_d = _parse_date(args.on_date, anchor.hotel_today, anchor=anchor)
     today_att = await attendance.today_attendance(db, tenant, on_date=on_d)
     return ToolExecResult(
         tool_name="workforce_domain",
         domain_label="Staff Attendance Today",
-        suggestions=["Show pending staff leaves", "Show attendance anomalies this week"],
+        suggestions=["Show pending staff leaves", "Show attendance history last month"],
         json_text=_dump(today_att.model_dump()),
     )
 
@@ -989,8 +1243,24 @@ async def _exec_config_audit(
             ),
         )
     if args.action == "notifications":
+        n_from: date | None = None
+        n_to: date | None = None
+        if args.from_date or args.to_date:
+            n_from, n_to = _date_window(
+                args.from_date,
+                args.to_date,
+                anchor.prev_month_start,
+                anchor.hotel_today,
+                anchor,
+            )
         notif_out = await notifications.list_notifications(
-            db, tenant, unread_only=False, limit=15, offset=0
+            db,
+            tenant,
+            unread_only=False,
+            from_date=n_from,
+            to_date=n_to,
+            limit=30 if (n_from or n_to) else 20,
+            offset=0,
         )
         return ToolExecResult(
             tool_name="config_audit_domain",
@@ -1006,7 +1276,7 @@ async def _exec_config_audit(
                             "category": n.category,
                             "created_at": n.created_at,
                         }
-                        for n in notif_out.items[:12]
+                        for n in notif_out.items[:20]
                     ],
                 }
             ),
@@ -1014,21 +1284,27 @@ async def _exec_config_audit(
     if args.action == "audit_logs":
         from app.models.platform import AuditLog
 
-        rows = list(
-            (
-                await db.execute(
-                    select(AuditLog)
-                    .where(AuditLog.hotel_id == hotel_id)
-                    .order_by(AuditLog.created_at.desc())
-                    .limit(25)
-                )
+        stmt = select(AuditLog).where(AuditLog.hotel_id == hotel_id)
+        if args.from_date or args.to_date:
+            f_date, t_date = _date_window(
+                args.from_date,
+                args.to_date,
+                anchor.prev_month_start,
+                anchor.hotel_today,
+                anchor,
             )
+            stmt = stmt.where(
+                func.date(AuditLog.created_at) >= f_date,
+                func.date(AuditLog.created_at) <= t_date,
+            )
+        rows = list(
+            (await db.execute(stmt.order_by(AuditLog.created_at.desc()).limit(35)))
             .scalars()
             .all()
         )
         return ToolExecResult(
             tool_name="config_audit_domain",
-            domain_label="Recent Audit Logs",
+            domain_label="Audit Logs",
             json_text=_dump(
                 {
                     "logs": [
@@ -1048,26 +1324,39 @@ async def _exec_config_audit(
     settings = await get_or_create_settings(db, hotel_id)
     _, is_reg, inclusive = await get_gst_context(db, hotel_id)
     smart = await reports.smart_dashboard(db, tenant)
+    overview_payload: dict[str, Any] = {
+        "hotel_name": hotel.name,
+        "city": hotel.city,
+        "timezone": hotel.timezone,
+        "access_mode": settings.access_mode,
+        "check_in_time": settings.check_in_time,
+        "check_out_time": settings.check_out_time,
+        "early_checkin_grace_minutes": settings.early_checkin_grace_minutes,
+        "late_checkout_grace_minutes": settings.late_checkout_grace_minutes,
+        "early_checkin_fee_per_hour": settings.early_checkin_fee_per_hour,
+        "late_checkout_fee_per_hour": settings.late_checkout_fee_per_hour,
+        "gst_mode": gst_mode(is_reg, inclusive),
+        "kpis_30d": smart.kpis.model_dump(),
+        "insights": [i.model_dump() for i in smart.insights[:5]],
+    }
+    if args.from_date or args.to_date:
+        f_date, t_date = _date_window(
+            args.from_date, args.to_date, anchor.prev_month_start, anchor.hotel_today, anchor
+        )
+        p_rev = await reports.revenue(db, tenant, f_date, t_date)
+        p_occ = await reports.occupancy(db, tenant, f_date, t_date)
+        p_exp = await reports.expenses(db, tenant, f_date, t_date)
+        overview_payload["requested_period"] = {
+            "from_date": f_date,
+            "to_date": t_date,
+            "revenue": p_rev.model_dump(),
+            "occupancy": p_occ.model_dump(),
+            "expenses": p_exp.model_dump(),
+        }
     return ToolExecResult(
         tool_name="config_audit_domain",
         domain_label="Hotel Overview & KPIs",
-        json_text=_dump(
-            {
-                "hotel_name": hotel.name,
-                "city": hotel.city,
-                "timezone": hotel.timezone,
-                "access_mode": settings.access_mode,
-                "check_in_time": settings.check_in_time,
-                "check_out_time": settings.check_out_time,
-                "early_checkin_grace_minutes": settings.early_checkin_grace_minutes,
-                "late_checkout_grace_minutes": settings.late_checkout_grace_minutes,
-                "early_checkin_fee_per_hour": settings.early_checkin_fee_per_hour,
-                "late_checkout_fee_per_hour": settings.late_checkout_fee_per_hour,
-                "gst_mode": gst_mode(is_reg, inclusive),
-                "kpis_30d": smart.kpis.model_dump(),
-                "insights": [i.model_dump() for i in smart.insights[:5]],
-            }
-        ),
+        json_text=_dump(overview_payload),
     )
 
 
@@ -1101,7 +1390,8 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                         "Read live room inventory, room buckets "
                         "(available/occupied/reserved/cleaning/maintenance), "
                         "time-aware availability for dates, room types/tariffs, "
-                        "housekeeping tasks, maintenance, and room utilization."
+                        "housekeeping tasks (supports from_date/to_date), maintenance, "
+                        "and historical/current room utilization (from_date/to_date)."
                     ),
                     "parameters": _strip_schema_titles(RoomsHkInput.model_json_schema()),
                 },
@@ -1116,7 +1406,8 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "name": "bookings_stay_domain",
                     "description": (
                         "Read current in-house guests (with live balance dues), "
-                        "bookings by status/search query, arrivals for today or a specific "
+                        "historical or upcoming bookings by status/search query/date range "
+                        "(from_date/to_date), arrivals/check-ins for today or any past/future "
                         "target_date (YYYY-MM-DD), overdue checkouts, missed arrivals, "
                         "and guest directory lookup."
                     ),
@@ -1133,8 +1424,9 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                     "name": "finance_gst_domain",
                     "description": (
                         "Read exact checkout settlement quote for a booking or room, "
-                        "revenue & occupancy reports, payment summaries (Cash/UPI/Card), "
-                        "billing history, tax invoices, GST summaries, and restaurant/food billing."
+                        "historical or current revenue & occupancy reports, payment summaries "
+                        "(Cash/UPI/Card), billing history, tax invoices, GST summaries, "
+                        "and restaurant/food billing for any from_date/to_date window."
                     ),
                     "parameters": _strip_schema_titles(FinanceGstInput.model_json_schema()),
                 },
@@ -1150,8 +1442,9 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                 "function": {
                     "name": "ops_expenses_domain",
                     "description": (
-                        "Read daily closing snapshot (cash balance, revenue, refunds, dues), "
-                        "shift handovers, and hotel expense summaries/entries."
+                        "Read current or historical daily closing snapshot (business_date: "
+                        "cash balance, revenue, refunds, dues), shift handovers, and "
+                        "expense summaries/entries with category breakdown for any dates."
                     ),
                     "parameters": _strip_schema_titles(OpsExpensesInput.model_json_schema()),
                 },
@@ -1165,8 +1458,9 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                 "function": {
                     "name": "workforce_domain",
                     "description": (
-                        "Read today's staff attendance, late/absent anomalies, "
-                        "staff leave requests, and full staff directory/roles/shifts."
+                        "Read daily attendance (on_date), multi-day attendance_history and "
+                        "anomalies for any historical from_date/to_date range (including previous "
+                        "months), staff leave requests, and full staff directory/roles/shifts."
                     ),
                     "parameters": _strip_schema_titles(WorkforceInput.model_json_schema()),
                 },
@@ -1180,10 +1474,10 @@ def build_allowed_tools(tenant: TenantContext) -> list[dict[str, Any]]:
                 "function": {
                     "name": "config_audit_domain",
                     "description": (
-                        "Read hotel overview, 30-day KPIs (ADR, RevPAR, occupancy), "
-                        "check-in/out policies, grace fees, GST mode, current subscription "
-                        "status, all available subscription plans & exact prices, "
-                        "recent hotel notifications, and recent audit activity logs."
+                        "Read hotel overview, 30-day or historical from_date/to_date KPIs "
+                        "(revenue, occupancy, expenses), check-in/out policies, grace fees, "
+                        "GST mode, current subscription status & plans, hotel notifications, "
+                        "and audit activity logs (supports from_date/to_date)."
                     ),
                     "parameters": _strip_schema_titles(ConfigAuditInput.model_json_schema()),
                 },

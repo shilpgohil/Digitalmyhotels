@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import json
 import re
+from calendar import monthrange
+from datetime import date, timedelta
 from typing import Any
 
 from app.core.permissions import Permission
 from app.core.tenant import TenantContext
 from app.services.assistant.domain_agents import ToolExecResult
+from app.services.assistant.temporal import TemporalAnchor
 
 # Maps user intent patterns cleanly to domain tool + action
 _INTENT_RULES: list[tuple[re.Pattern[str], str, dict[str, Any], Permission]] = [
@@ -78,6 +81,18 @@ _INTENT_RULES: list[tuple[re.Pattern[str], str, dict[str, Any], Permission]] = [
         Permission.BOOKINGS_VIEW,
     ),
     (
+        re.compile(r"\b(bookings?|reservations?|check[-\s]?outs?|checked\s*out)\b", re.I),
+        "bookings_stay_domain",
+        {"action": "list_bookings"},
+        Permission.BOOKINGS_VIEW,
+    ),
+    (
+        re.compile(r"\b(invoices?|bills?|tax\s*invoices?)\b", re.I),
+        "finance_gst_domain",
+        {"action": "invoices"},
+        Permission.PAYMENTS_VIEW,
+    ),
+    (
         re.compile(r"\b(payment\s*summary|collections?|upi|cash\s*vs)\b", re.I),
         "finance_gst_domain",
         {"action": "payment_summary"},
@@ -119,6 +134,12 @@ _INTENT_RULES: list[tuple[re.Pattern[str], str, dict[str, Any], Permission]] = [
         {"action": "notifications"},
         Permission.HOTEL_VIEW,
     ),
+    (
+        re.compile(r"\b(audit\s*logs?|activity\s*logs?)\b", re.I),
+        "config_audit_domain",
+        {"action": "audit_logs"},
+        Permission.HOTEL_VIEW,
+    ),
 ]
 
 _DOMAIN_GROUPS: list[tuple[str, re.Pattern[str]]] = [
@@ -155,14 +176,113 @@ _DOMAIN_GROUPS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+_MONTH_MAP = {
+    "january": 1,
+    "jan": 1,
+    "february": 2,
+    "feb": 2,
+    "march": 3,
+    "mar": 3,
+    "april": 4,
+    "apr": 4,
+    "may": 5,
+    "june": 6,
+    "jun": 6,
+    "july": 7,
+    "jul": 7,
+    "august": 8,
+    "aug": 8,
+    "september": 9,
+    "sep": 9,
+    "sept": 9,
+    "october": 10,
+    "oct": 10,
+    "november": 11,
+    "nov": 11,
+    "december": 12,
+    "dec": 12,
+}
+
+_ISO_DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
+_DMY_DATE_RE = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b")
+_MONTH_YEAR_RE = re.compile(
+    r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    r"(?:\s+(\d{4}))?\b",
+    re.I,
+)
+
+
+def _extract_fallback_dates(
+    text: str, anchor: TemporalAnchor | None
+) -> tuple[date, date] | None:
+    if anchor is None:
+        return None
+    low = text.lower()
+    if re.search(r"\b(last|previous|prev)\s+month\b", low):
+        return anchor.prev_month_start, anchor.prev_month_end
+    if re.search(r"\bthis\s+month\b", low):
+        return anchor.month_start, anchor.hotel_today
+    if re.search(r"\byesterday\b", low):
+        return anchor.hotel_yesterday, anchor.hotel_yesterday
+    if re.search(r"\blast\s+7\s+days\b|\bthis\s+week\b|\bpast\s+week\b", low):
+        return anchor.hotel_today - timedelta(days=6), anchor.hotel_today
+    if re.search(r"\blast\s+30\s+days\b|\bpast\s+30\s+days\b", low):
+        return anchor.hotel_today - timedelta(days=29), anchor.hotel_today
+
+    iso_matches = _ISO_DATE_RE.findall(text)
+    if len(iso_matches) >= 2:
+        try:
+            d1 = date.fromisoformat(iso_matches[0])
+            d2 = date.fromisoformat(iso_matches[1])
+            return (d1, d2) if d2 >= d1 else (d2, d1)
+        except ValueError:
+            pass
+    elif len(iso_matches) == 1:
+        try:
+            d1 = date.fromisoformat(iso_matches[0])
+            return d1, d1
+        except ValueError:
+            pass
+
+    dmy_matches = _DMY_DATE_RE.findall(text)
+    if dmy_matches:
+        parsed_dmy: list[date] = []
+        for dd, mm, yyyy in dmy_matches[:2]:
+            try:
+                parsed_dmy.append(date(int(yyyy), int(mm), int(dd)))
+            except ValueError:
+                continue
+        if len(parsed_dmy) >= 2:
+            d1, d2 = parsed_dmy[0], parsed_dmy[1]
+            return (d1, d2) if d2 >= d1 else (d2, d1)
+        if len(parsed_dmy) == 1:
+            return parsed_dmy[0], parsed_dmy[0]
+
+    m_match = _MONTH_YEAR_RE.search(low)
+    if m_match:
+        m_num = _MONTH_MAP.get(m_match.group(1).lower())
+        if m_num:
+            yr = int(m_match.group(2)) if m_match.group(2) else anchor.hotel_today.year
+            if not m_match.group(2) and m_num > anchor.hotel_today.month:
+                yr -= 1
+            return date(yr, m_num, 1), date(yr, m_num, monthrange(yr, m_num)[1])
+    return None
+
+
 def infer_fallback_tool(
-    message: str, tenant: TenantContext
+    message: str,
+    tenant: TenantContext,
+    *,
+    anchor: TemporalAnchor | None = None,
 ) -> tuple[str, dict[str, Any]] | None:
     """Match unambiguous operational intents so core queries survive Groq outages."""
     text = (message or "").strip()
     if not text:
         return None
-    for pattern, tool_name, args, perm in _INTENT_RULES:
+    date_window = _extract_fallback_dates(text, anchor)
+
+    for pattern, tool_name, base_args, perm in _INTENT_RULES:
         if not tenant.can(perm):
             continue
         if tool_name == "ops_expenses_domain" and tenant.access_mode not in (
@@ -173,7 +293,42 @@ def infer_fallback_tool(
         if tool_name == "workforce_domain" and tenant.access_mode != "full":
             continue
         if pattern.search(text):
-            return tool_name, dict(args)
+            args = dict(base_args)
+            if date_window is not None:
+                f_d, t_d = date_window
+                if tool_name == "ops_expenses_domain":
+                    if args.get("action") == "daily_closing" and f_d == t_d:
+                        args["business_date"] = f_d.isoformat()
+                    else:
+                        args["from_date"] = f_d.isoformat()
+                        args["to_date"] = t_d.isoformat()
+                        if args.get("action") == "daily_closing":
+                            # Multi-day closing query maps cleanly to revenue/expense window
+                            args["business_date"] = t_d.isoformat()
+                elif tool_name == "finance_gst_domain":
+                    args["from_date"] = f_d.isoformat()
+                    args["to_date"] = t_d.isoformat()
+                elif tool_name == "workforce_domain":
+                    if args.get("action") == "today_attendance" and f_d != t_d:
+                        args["action"] = "attendance_history"
+                        args["from_date"] = f_d.isoformat()
+                        args["to_date"] = t_d.isoformat()
+                    elif args.get("action") == "today_attendance":
+                        args["on_date"] = f_d.isoformat()
+                    else:
+                        args["from_date"] = f_d.isoformat()
+                        args["to_date"] = t_d.isoformat()
+                elif tool_name == "bookings_stay_domain":
+                    if args.get("action") == "arrivals_today" and f_d == t_d:
+                        args["target_date"] = f_d.isoformat()
+                    elif args.get("action") in ("list_bookings", "current_guests"):
+                        args["action"] = "list_bookings"
+                        args["from_date"] = f_d.isoformat()
+                        args["to_date"] = t_d.isoformat()
+                elif tool_name in ("rooms_hk_domain", "config_audit_domain"):
+                    args["from_date"] = f_d.isoformat()
+                    args["to_date"] = t_d.isoformat()
+            return tool_name, args
     return None
 
 
@@ -291,11 +446,31 @@ def format_tool_fallback_summary(
             ("total_amount" in data and "approved_amount" in data)
             or ("paid_amount" in data and "count" in data and "expenses" not in data)
         ):
+            if data.get("from_date") and data.get("to_date"):
+                lines.append(f"- Period: {data['from_date']} to {data['to_date']}")
+            if "period_total" in data:
+                lines.append(f"- Period expenses total: {_fmt_rs(data['period_total'])}")
             for k in ("total_amount", "approved_amount", "paid_amount", "pending_amount", "count"):
                 if k in data:
                     title_k = k.replace("_", " ").capitalize()
                     val = data[k] if k == "count" else _fmt_rs(data[k])
                     lines.append(f"- {title_k}: {val}")
+            by_cat = data.get("by_category") or {}
+            if isinstance(by_cat, dict) and by_cat:
+                cat_parts = [f"{ck}: {_fmt_rs(cv)}" for ck, cv in list(by_cat.items())[:8]]
+                lines.append(f"- Categories: {', '.join(cat_parts)}")
+            sections.append("\n".join(lines))
+            continue
+
+        if "total_records" in data and "records" in data:
+            lines.append(
+                f"- Period: {data.get('from_date')} to {data.get('to_date')} "
+                f"({data.get('total_records', 0)} attendance record(s))"
+            )
+            lines.append(
+                f"- Late entries: {data.get('late_entries_in_sample', 0)} | "
+                f"Early outs: {data.get('early_outs_in_sample', 0)}"
+            )
             sections.append("\n".join(lines))
             continue
 

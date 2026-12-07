@@ -16,9 +16,12 @@ class TemporalAnchor:
     hotel_yesterday: date
     hotel_tomorrow: date
     month_start: date
+    prev_month_start: date
+    prev_month_end: date
     indian_fy: str
 
     def to_prompt_block(self) -> str:
+        prev_label = self.prev_month_start.strftime("%B %Y")
         return (
             "AUTHORITATIVE REAL-TIME CLOCK (NEVER IGNORE):\n"
             f"- Current UTC: {self.utc_iso}\n"
@@ -27,11 +30,19 @@ class TemporalAnchor:
             f"- Today: {self.hotel_today.isoformat()} | "
             f"Yesterday: {self.hotel_yesterday.isoformat()} | "
             f"Tomorrow: {self.hotel_tomorrow.isoformat()}\n"
-            f"- Month Start: {self.month_start.isoformat()} | "
-            f"Indian Financial Year: {self.indian_fy}\n"
+            f"- This Month Start: {self.month_start.isoformat()} | "
+            f"Previous Month ({prev_label}): "
+            f"{self.prev_month_start.isoformat()} to {self.prev_month_end.isoformat()}\n"
+            f"- Indian Financial Year: {self.indian_fy}\n"
             "Resolve all relative dates ('today', 'yesterday', 'tomorrow', 'this week', "
-            "'this month') strictly from Today above. Never say your knowledge ends in "
-            "2023/2024 or claim you do not know the current date."
+            "'this month', 'last month', 'previous month') strictly from Today above. "
+            "Never say your knowledge ends in 2023/2024 or claim you do not know the current date. "
+            "HISTORICAL DATA RULE: All historical hotel records (previous months, past dates, "
+            "past invoices, bookings, attendance, daily closings, expenses) ARE stored and "
+            "accessible in the database via tool parameters (`from_date`, `to_date`, "
+            "`business_date`, `on_date`, `target_date`). NEVER say you lack access to previous "
+            "months or historical dates — always call the relevant tool with the exact YYYY-MM-DD "
+            "dates first."
         )
 
 
@@ -52,6 +63,9 @@ def build_temporal_anchor(
     tz_label, zone = _safe_tz(tz_name)
     local_now = utc_now.astimezone(zone)
     today = local_now.date()
+    month_start = today.replace(day=1)
+    prev_month_end = month_start - timedelta(days=1)
+    prev_month_start = prev_month_end.replace(day=1)
     fy_start = today.year if today.month >= 4 else today.year - 1
     indian_fy = f"FY {fy_start}-{str(fy_start + 1)[-2:]}"
     return TemporalAnchor(
@@ -61,6 +75,8 @@ def build_temporal_anchor(
         hotel_today=today,
         hotel_yesterday=today - timedelta(days=1),
         hotel_tomorrow=today + timedelta(days=1),
-        month_start=today.replace(day=1),
+        month_start=month_start,
+        prev_month_start=prev_month_start,
+        prev_month_end=prev_month_end,
         indian_fy=indian_fy,
     )

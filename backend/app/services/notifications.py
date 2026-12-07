@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -78,6 +78,8 @@ async def list_notifications(
     *,
     unread_only: bool = False,
     category: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     limit: int = 30,
     offset: int = 0,
 ) -> NotificationListOut:
@@ -89,6 +91,15 @@ async def list_notifications(
         query = query.where(~read_exists)
     if category:
         query = query.where(Notification.category == category)
+    if from_date:
+        query = query.where(
+            Notification.created_at >= datetime.combine(from_date, time.min, tzinfo=UTC)
+        )
+    if to_date:
+        query = query.where(
+            Notification.created_at
+            < datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=UTC)
+        )
     items = list((await db.execute(query.limit(limit).offset(offset))).scalars().all())
 
     # Per-user read state for the returned page.

@@ -175,7 +175,7 @@ class TestMemoryAndDispatchGuards:
                 self.headers = {"retry-after": "0.01"}
                 self._lines = lines or []
 
-            async def __aenter__(self) -> "_FakeStreamResp":
+            async def __aenter__(self) -> _FakeStreamResp:
                 return self
 
             async def __aexit__(self, *args: object) -> None:
@@ -248,7 +248,7 @@ class TestMemoryAndDispatchGuards:
                 self.status_code = status_code
                 self.headers = {"retry-after": "0.01"}
 
-            async def __aenter__(self) -> "_FakeStreamResp":
+            async def __aenter__(self) -> _FakeStreamResp:
                 return self
 
             async def __aexit__(self, *args: object) -> None:
@@ -304,7 +304,7 @@ class TestMemoryAndDispatchGuards:
                 self.headers = {}
                 self._lines = lines or []
 
-            async def __aenter__(self) -> "_FakeStreamResp":
+            async def __aenter__(self) -> _FakeStreamResp:
                 return self
 
             async def __aexit__(self, *args: object) -> None:
@@ -332,7 +332,10 @@ class TestMemoryAndDispatchGuards:
                     return _FakeStreamResp(413)
                 return _FakeStreamResp(
                     200,
-                    ['data: {"choices": [{"delta": {"content": "Closing Rs. 1731"}}]}', "data: [DONE]"],
+                    [
+                        'data: {"choices": [{"delta": {"content": "Closing Rs. 1731"}}]}',
+                        "data: [DONE]",
+                    ],
                 )
 
         monkeypatch.setattr(
@@ -421,3 +424,93 @@ class TestMemoryAndDispatchGuards:
             access_mode="checkin_only",
         )
         assert infer_fallback_tool("Show today's daily closing", rooms_only_tenant) is None
+
+    def test_historical_previous_month_anchor_date_parsing_and_fallback(self) -> None:
+        from datetime import UTC, date, datetime
+        from uuid import uuid4
+
+        from app.core.permissions import RoleCode
+        from app.core.tenant import TenantContext
+        from app.services.assistant.domain_agents import (
+            ToolExecResult,
+            _date_window,
+            _parse_date,
+        )
+        from app.services.assistant.fallback import (
+            format_tool_fallback_summary,
+            infer_fallback_tool,
+        )
+        from app.services.assistant.temporal import build_temporal_anchor
+
+        # Jan 15, 2027 IST -> previous month rolls cleanly into Dec 2026
+        jan_anchor = build_temporal_anchor(
+            "Asia/Kolkata", now_utc=datetime(2027, 1, 15, 6, 0, tzinfo=UTC)
+        )
+        assert jan_anchor.prev_month_start == date(2026, 12, 1)
+        assert jan_anchor.prev_month_end == date(2026, 12, 31)
+        prompt_block = jan_anchor.to_prompt_block()
+        assert "2026-12-01 to 2026-12-31" in prompt_block
+        assert "HISTORICAL DATA RULE" in prompt_block
+
+        # Flexible _parse_date & _date_window
+        assert _parse_date("2026-11", jan_anchor.hotel_today, is_end=False) == date(2026, 11, 1)
+        assert _parse_date("2026-11", jan_anchor.hotel_today, is_end=True) == date(2026, 11, 30)
+        assert _parse_date("15/11/2026", jan_anchor.hotel_today) == date(2026, 11, 15)
+        assert _parse_date("prev_month_start", jan_anchor.hotel_today, anchor=jan_anchor) == date(
+            2026, 12, 1
+        )
+        f_d, t_d = _date_window(
+            "2026-11", None, jan_anchor.month_start, jan_anchor.hotel_today, jan_anchor
+        )
+        assert (f_d, t_d) == (date(2026, 11, 1), date(2026, 11, 30))
+
+        # Historical intent inference resolves last month / specific month / yesterday
+        owner_full = TenantContext(
+            user_id=uuid4(),
+            is_super_admin=False,
+            hotel_id=uuid4(),
+            role=RoleCode.OWNER,
+            access_mode="full",
+        )
+        assert infer_fallback_tool(
+            "Show last month expenses", owner_full, anchor=jan_anchor
+        ) == (
+            "ops_expenses_domain",
+            {"action": "expense_summary", "from_date": "2026-12-01", "to_date": "2026-12-31"},
+        )
+        assert infer_fallback_tool(
+            "Show staff attendance for previous month", owner_full, anchor=jan_anchor
+        ) == (
+            "workforce_domain",
+            {
+                "action": "attendance_history",
+                "from_date": "2026-12-01",
+                "to_date": "2026-12-31",
+            },
+        )
+        assert infer_fallback_tool(
+            "Show bookings for November 2026", owner_full, anchor=jan_anchor
+        ) == (
+            "bookings_stay_domain",
+            {"action": "list_bookings", "from_date": "2026-11-01", "to_date": "2026-11-30"},
+        )
+        assert infer_fallback_tool(
+            "Show yesterday's daily closing", owner_full, anchor=jan_anchor
+        ) == (
+            "ops_expenses_domain",
+            {"action": "daily_closing", "business_date": "2027-01-14"},
+        )
+
+        # Fallback formatter summarizes attendance_history & historical expenses cleanly
+        hist_res = ToolExecResult(
+            tool_name="workforce_domain",
+            domain_label="Staff Attendance History",
+            json_text=(
+                '{"from_date":"2026-12-01","to_date":"2026-12-31",'
+                '"total_records":42,"late_entries_in_sample":5,'
+                '"early_outs_in_sample":1,"records":[]}'
+            ),
+        )
+        hist_txt = format_tool_fallback_summary([("workforce_domain", hist_res)], [])
+        assert "2026-12-01 to 2026-12-31" in hist_txt
+        assert "42 attendance record(s)" in hist_txt
