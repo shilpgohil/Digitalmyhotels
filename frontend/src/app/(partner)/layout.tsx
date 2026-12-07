@@ -8,6 +8,7 @@ import { HotelSuspendedOverlay, SubscriptionGate } from "@/components/subscripti
 import { ImageEditorProvider } from "@/components/media/image-editor";
 import { PageTransition } from "@/components/ui/page-transition";
 import { AssistantShell } from "@/components/assistant/assistant-shell";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { AssistantProvider } from "@/lib/assistant/use-assistant-stream";
 
 export default function PartnerLayout({ children }: { readonly children: React.ReactNode }) {
@@ -46,6 +47,7 @@ export default function PartnerLayout({ children }: { readonly children: React.R
           <div className="flex min-w-0 flex-1 min-h-0 flex-col h-full overflow-hidden">
             <div className="flex min-w-0 flex-1 min-h-0 flex-col overflow-hidden" data-slot="partner-content">
               <SubscriptionGate>
+                <PullToRefresh />
                 <PageTransition id="main-content" className="flex min-w-0 flex-1 min-h-0 flex-col overflow-hidden">
                   {/* Remount pages on hotel switch to reset cross-hotel form state */}
                   <HotelKeyed>

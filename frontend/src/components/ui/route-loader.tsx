@@ -25,6 +25,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { DmhEmblemLoader } from "@/components/ui/dmh-emblem-loader";
 
 /** Routes owned by the full-page master loader / auth screens — the small
  *  in-system loader must NOT appear there (client 09/2026: it was doubling
@@ -80,13 +81,14 @@ export function RouteLoader() {
 
   return (
     /* Position wrapper:
-       - Mobile (< lg): centered on screen (client request 09/2026)
+       - Mobile (< lg): compact floating top pill cleanly below the header
+         (avoids blocking dead-center content or bottom tab bar)
        - Desktop (lg+): bottom-right, non-intrusive
        The scale/opacity animation lives on the INNER div so it never
-       conflicts with the centering translate transform. */
+       conflicts with the horizontal centering translate transform. */
     <div
       aria-hidden
-      className="fixed z-[9998] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:translate-y-0 lg:bottom-6 lg:right-6"
+      className="pointer-events-none fixed z-[9998] top-[calc(3.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-6"
     >
       <div
         className="relative"
@@ -98,62 +100,8 @@ export function RouteLoader() {
             : undefined,
         }}
       >
-      {/* Outer glow ring — subtle white halo */}
-      <div
-        className="absolute inset-0 rounded-full"
-        style={{
-          boxShadow: "0 0 0 4px rgba(192,154,46,0.12)",
-        }}
-      />
-
-      {/* White circle card */}
-      <div
-        className="relative flex items-center justify-center rounded-full bg-white"
-        style={{
-          width: 52,
-          height: 52,
-          boxShadow: "0 4px 16px rgba(0,0,0,0.14), 0 1px 4px rgba(0,0,0,0.08)",
-        }}
-      >
-        {/* ── DMH icon — static in center ── */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/dmh-icon.png"
-          alt=""
-          width={30}
-          height={30}
-          className="select-none object-contain"
-          draggable={false}
-          style={{ zIndex: 1, position: "relative" }}
-        />
-
-        {/* ── Spinning gold arc ring ──
-            border-top + border-right = 180° arc that rotates clockwise.
-            Colour matches logo's gold swirl: var(--gold-500) = #c09a2e  */}
-        <div
-          className="absolute inset-0 rounded-full"
-          style={{
-            border: "3px solid transparent",
-            borderTopColor: "var(--gold-500)",
-            borderRightColor: "var(--gold-500)",
-            animation: "spin 0.75s linear infinite",
-          }}
-        />
-
-        {/* ── Secondary arc (counter-rotate) — adds depth ──
-            Thinner, slower, opposite direction — creates a layered effect
-            reminiscent of the logo's double-swoosh quality. */}
-        <div
-          className="absolute rounded-full"
-          style={{
-            inset: 5,
-            border: "2px solid transparent",
-            borderBottomColor: "color-mix(in srgb, var(--gold-500) 35%, transparent)",
-            borderLeftColor: "color-mix(in srgb, var(--gold-500) 35%, transparent)",
-            animation: "spin-reverse 1.4s linear infinite",
-          }}
-        />
-      </div>
+        <DmhEmblemLoader size={44} className="lg:hidden" />
+        <DmhEmblemLoader size={52} className="hidden lg:flex" />
       </div>
     </div>
   );

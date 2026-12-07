@@ -3,6 +3,7 @@ import { RequireAuth } from "@/components/auth/require-auth";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AdminHeader } from "@/components/layout/admin-header";
 import { ImageEditorProvider } from "@/components/media/image-editor";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { PageTransition } from "@/components/ui/page-transition";
 
 export default function SuperAdminLayout({ children }: { readonly children: React.ReactNode }) {
@@ -25,6 +26,7 @@ export default function SuperAdminLayout({ children }: { readonly children: Reac
         {/* Main content */}
         <div className="flex min-w-0 flex-1 min-h-0 flex-col h-full overflow-hidden">
           <AdminHeader />
+          <PullToRefresh />
           {/* min-h-0: flex-1 alone doesn't prevent an item growing past its
               allocated height (min-height defaults to auto). Without min-h-0
               the PageTransition div expands to its content height and

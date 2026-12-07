@@ -16,8 +16,8 @@ export function FullPageSpinner({ label }: Readonly<{ label?: string }>) {
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white"
       aria-label={label ?? "Loading DigitalMyHotels…"}
     >
-      {/* ── Spinner ring + DMH icon ── */}
-      <div className="relative" style={{ width: 96, height: 96 }}>
+      {/* ── Spinner ring + DMH icon (compact on mobile, scaled up on desktop) ── */}
+      <div className="relative size-16 sm:size-24">
         {/* Outer glow — subtle gold halo */}
         <div
           className="absolute inset-0 rounded-full"
@@ -37,7 +37,7 @@ export function FullPageSpinner({ label }: Readonly<{ label?: string }>) {
           alt="DigitalMyHotels"
           width={56}
           height={56}
-          className="absolute select-none object-contain"
+          className="absolute size-9 sm:size-14 select-none object-contain"
           style={{
             top: "50%",
             left: "50%",
@@ -51,7 +51,7 @@ export function FullPageSpinner({ label }: Readonly<{ label?: string }>) {
         <div
           className="absolute inset-0 rounded-full"
           style={{
-            border: "4px solid transparent",
+            border: "3px solid transparent",
             borderTopColor: "var(--gold-500)",
             borderRightColor: "var(--gold-500)",
             animation: "spin 0.75s linear infinite",
@@ -60,10 +60,9 @@ export function FullPageSpinner({ label }: Readonly<{ label?: string }>) {
 
         {/* Secondary arc — inner, counter-clockwise, subtle */}
         <div
-          className="absolute rounded-full"
+          className="absolute rounded-full inset-1.5 sm:inset-2"
           style={{
-            inset: 8,
-            border: "2.5px solid transparent",
+            border: "2px solid transparent",
             borderBottomColor: "color-mix(in srgb, var(--gold-500) 40%, transparent)",
             borderLeftColor: "color-mix(in srgb, var(--gold-500) 40%, transparent)",
             animation: "spin-reverse 1.4s linear infinite",
@@ -72,7 +71,7 @@ export function FullPageSpinner({ label }: Readonly<{ label?: string }>) {
       </div>
 
       {/* ── Wordmark below ── */}
-      <div className="mt-8 flex flex-col items-center gap-1 select-none">
+      <div className="mt-5 sm:mt-8 flex flex-col items-center gap-1 select-none">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/dmh-logo-horizontal.png"
