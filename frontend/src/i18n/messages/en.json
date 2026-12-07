@@ -1644,6 +1644,8 @@
     "localeBody": "Switch the entire interface between English and Hindi at any time.",
     "planTitle": "Your subscription",
     "planBody": "View plans, check your expiry date and request a renewal here. If your plan ever expires, transactions pause until it is renewed.",
+    "mobileTabbarTitle": "Quick bottom bar",
+    "mobileTabbarBody": "Switch between your most-used screens in one tap at the bottom of the screen, or open the menu icon at top-left for everything else.",
     "doneTitle": "You're all set!",
     "doneBody": "That's the essentials. Explore each section from the sidebar — and if you ever need this tour again, click the help icon in the header."
   },

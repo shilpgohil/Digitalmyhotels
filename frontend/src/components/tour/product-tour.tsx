@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { driver, type Driver, type DriveStep } from "driver.js";
 import "driver.js/dist/driver.css";
@@ -10,7 +10,6 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { useSubscription } from "@/components/subscription/subscription-gate";
 
 const TOUR_DONE_KEY_PREFIX = "dmh.tourDone.v1";
-const TOUR_PENDING_KEY = "dmh.tourPending.v1";
 
 function isElementVisible(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
@@ -25,12 +24,13 @@ function isElementVisible(el: Element | null): el is HTMLElement {
 
 function hasBlockingUiOpen(): boolean {
   if (typeof document === "undefined") return false;
-  if (
-    document.querySelector(
-      "[role='dialog'][data-state='open'], [role='dialog'][data-open], [aria-modal='true']",
-    )
-  ) {
-    return true;
+  const openDialogs = document.querySelectorAll(
+    "[role='dialog'][data-state='open'], [role='dialog'][data-open]:not([data-closed]), [aria-modal='true']:not([data-closed])",
+  );
+  for (const el of openDialogs) {
+    if (el.getAttribute("aria-hidden") === "true") continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return true;
   }
   const assistantEls = document.querySelectorAll("[aria-label='DMH Intelligence']");
   for (const el of assistantEls) {
@@ -44,18 +44,17 @@ function hasBlockingUiOpen(): boolean {
 /**
  * Guided product tour for the partner portal.
  *
- * Auto-starts once per user after first login (persisted in localStorage) and can
- * be replayed anytime from the "?" Help menu. Steps dynamically skip hidden
- * responsive elements (e.g., desktop sidebar on mobile) and support cross-route
- * navigation cleanly back to `/dashboard`.
+ * Auto-starts once per user after first login on `/dashboard` (persisted per
+ * user in localStorage) and can be replayed in-place on ANY screen anytime via
+ * the "?" Help menu without forcing an unwanted route reload.
  */
 export function useProductTour() {
   const t = useTranslations("tour");
   const { can, user, accessMode, memberships, activeHotelId } = useAuth();
   const sub = useSubscription();
-  const router = useRouter();
   const pathname = usePathname();
   const driverRef = useRef<Driver | null>(null);
+  const startTimerRef = useRef<number | null>(null);
   const unmountingRef = useRef(false);
   const scrollCleanupRef = useRef<(() => void) | null>(null);
 
@@ -96,6 +95,14 @@ export function useProductTour() {
           title: t("sidebarTitle"),
           description: t("sidebarBody"),
           side: "bottom",
+        },
+      },
+      {
+        element: "[data-tour='mobile-tabbar']",
+        popover: {
+          title: t("mobileTabbarTitle"),
+          description: t("mobileTabbarBody"),
+          side: "top",
         },
       },
       {
@@ -227,13 +234,14 @@ export function useProductTour() {
     scrollCleanupRef.current?.();
     scrollCleanupRef.current = null;
     driverRef.current?.destroy();
+    driverRef.current = null;
     if (!canRunTour()) return;
 
     const filtered = buildSteps().filter((step) => {
       if (!step.element) return true;
       return isElementVisible(document.querySelector(step.element as string));
     });
-    if (filtered.length <= 2) return;
+    if (filtered.length === 0) return;
 
     let rafId: number | null = null;
     const handleScroll = () => {
@@ -251,10 +259,13 @@ export function useProductTour() {
 
     const instance = driver({
       showProgress: true,
+      animate: false,
+      allowClose: true,
+      overlayClickBehavior: "close",
       overlayOpacity: 0.6,
-      stagePadding: 6,
+      stagePadding: 4,
       stageRadius: 10,
-      smoothScroll: true,
+      smoothScroll: false,
       nextBtnText: t("next"),
       prevBtnText: t("back"),
       doneBtnText: t("finish"),
@@ -263,6 +274,7 @@ export function useProductTour() {
       onDestroyed: () => {
         scrollCleanupRef.current?.();
         scrollCleanupRef.current = null;
+        driverRef.current = null;
         if (!unmountingRef.current) {
           markTourCompleted();
         }
@@ -273,49 +285,20 @@ export function useProductTour() {
   }, [buildSteps, canRunTour, markTourCompleted, t]);
 
   const startTour = useCallback(() => {
-    if (!canRunTour()) return;
-    if (pathname !== "/dashboard") {
-      try {
-        sessionStorage.setItem(TOUR_PENDING_KEY, "1");
-      } catch {
-        // Ignore restricted storage
-      }
-      router.push("/dashboard");
-      return;
+    if (startTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(startTimerRef.current);
+      startTimerRef.current = null;
     }
-    launchTourInPlace();
-  }, [canRunTour, launchTourInPlace, pathname, router]);
-
-  // Trigger deferred manual tour once navigation to `/dashboard` settles
-  useEffect(() => {
-    if (pathname !== "/dashboard") return;
-    let pending = false;
-    try {
-      pending = sessionStorage.getItem(TOUR_PENDING_KEY) === "1";
-    } catch {
-      pending = false;
-    }
-    if (!pending) return;
-
-    let attempts = 0;
-    const interval = window.setInterval(() => {
-      attempts += 1;
-      const anchor =
-        document.querySelector("[data-tour='status-cards']") ??
-        document.querySelector("[data-tour='quick-actions']");
-      if (isElementVisible(anchor) || attempts >= 20) {
-        window.clearInterval(interval);
-        try {
-          sessionStorage.removeItem(TOUR_PENDING_KEY);
-        } catch {
-          // Ignore
-        }
+    // Defer 90ms so a closing "?" dropdown popup never fights focus or overlay
+    if (typeof window !== "undefined") {
+      startTimerRef.current = window.setTimeout(() => {
+        startTimerRef.current = null;
         launchTourInPlace();
-      }
-    }, 120);
-
-    return () => window.clearInterval(interval);
-  }, [pathname, launchTourInPlace]);
+      }, 90);
+    } else {
+      launchTourInPlace();
+    }
+  }, [launchTourInPlace]);
 
   // Auto-start once after first login on the dashboard with safety guards
   useEffect(() => {
@@ -350,9 +333,14 @@ export function useProductTour() {
     unmountingRef.current = false;
     return () => {
       unmountingRef.current = true;
+      if (startTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(startTimerRef.current);
+        startTimerRef.current = null;
+      }
       scrollCleanupRef.current?.();
       scrollCleanupRef.current = null;
       driverRef.current?.destroy();
+      driverRef.current = null;
     };
   }, []);
 
