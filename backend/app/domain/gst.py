@@ -8,7 +8,7 @@ half-up rounding to 2 places (standard Indian invoice rounding).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 # Client requirement (2026-09-04): all monetary amounts are WHOLE RUPEES,
 # system-wide (stored values included) — ₹200.49 → 200, ₹200.50 → 201.
@@ -18,6 +18,42 @@ WHOLE_RUPEE = Decimal("1")
 
 def money(value: Decimal | int | str) -> Decimal:
     return Decimal(value).quantize(WHOLE_RUPEE, rounding=ROUND_HALF_UP)
+
+
+def _indian_group_digits(int_str: str) -> str:
+    """Insert Indian-style commas (1,23,456) into an unsigned integer digit string."""
+    if len(int_str) <= 3:
+        return int_str
+    last3 = int_str[-3:]
+    rest = int_str[:-3]
+    groups: list[str] = []
+    while len(rest) > 2:
+        groups.append(rest[-2:])
+        rest = rest[:-2]
+    if rest:
+        groups.append(rest)
+    groups.reverse()
+    return f"{','.join(groups)},{last3}"
+
+
+def format_inr(value: object, *, prefix: str = "Rs. ") -> str:
+    """Format INR for PDFs/emails: drop trailing .00 while keeping real paise."""
+    try:
+        dec = Decimal(str(value if value is not None else 0))
+    except (InvalidOperation, ValueError):
+        return f"{prefix}0"
+    if not dec.is_finite():
+        return f"{prefix}0"
+
+    sign = "-" if dec < 0 else ""
+    dec = abs(dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    whole = int(dec)
+    frac = dec - whole
+    grouped = _indian_group_digits(str(whole))
+    if frac == Decimal("0.00"):
+        return f"{sign}{prefix}{grouped}"
+    frac_str = f"{frac:.2f}"[1:]
+    return f"{sign}{prefix}{grouped}{frac_str}"
 
 
 @dataclass(frozen=True, slots=True)

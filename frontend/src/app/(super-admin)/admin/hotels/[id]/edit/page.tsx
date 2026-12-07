@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateHotelSettings, invalidateSuperAdminHotels } from "@/lib/query-invalidation";
 import {
   ArrowLeft,
   ChevronDown,
@@ -484,6 +485,9 @@ export default function AdminEditHotelPage({
     onSuccess: () => {
       toast.success(t("logoUploaded"));
       setLogoVersion((v) => v + 1);
+      queryClient.invalidateQueries({ queryKey: ["admin-edit-hotel", hotelId] });
+      invalidateHotelSettings(queryClient, hotelId);
+      invalidateSuperAdminHotels(queryClient, hotelId);
     },
     onError: (e) => toast.error(errMsg(e, tc("error"))),
   });
@@ -508,6 +512,7 @@ export default function AdminEditHotelPage({
       toast.success(t("imageUploaded"));
       bumpSlot(position);
       queryClient.invalidateQueries({ queryKey: ["admin-edit-hotel-gallery", hotelId] });
+      queryClient.invalidateQueries({ queryKey: ["hotel-gallery", hotelId] });
     },
     onError: (e) => toast.error(errMsg(e, tc("error"))),
   });
@@ -519,6 +524,7 @@ export default function AdminEditHotelPage({
       toast.success(t("imageDeleted"));
       bumpSlot(position);
       queryClient.invalidateQueries({ queryKey: ["admin-edit-hotel-gallery", hotelId] });
+      queryClient.invalidateQueries({ queryKey: ["hotel-gallery", hotelId] });
     },
     onError: (e) => toast.error(errMsg(e, tc("error"))),
   });
@@ -775,23 +781,18 @@ export default function AdminEditHotelPage({
         queryClient.refetchQueries({ queryKey: ["admin-edit-hotel-services", hotelId] }),
         queryClient.refetchQueries({ queryKey: ["admin-hotel-detail", hotelId] }),
       ]);
-      // Invalidate every hotel LIST view too — without this the admin
-      // navigates back and sees pre-edit values for up to staleTime (30s),
-      // which read as "update doesn't update" (client 09/2026).
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-list"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-expired"] });
-      queryClient.invalidateQueries({ queryKey: ["platform-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["hotel", hotelId] });
-      queryClient.invalidateQueries({ queryKey: ["hotel-settings", hotelId] });
-      queryClient.invalidateQueries({ queryKey: ["hotel-switcher-name", hotelId] });
-      setIdentityInit(false);
-      setAdminDetailInit(false);
-      setGstInit(false);
-      setRoomsInit(false);
-      setTypesInit(false);
-      setServicesInit(false);
-      setSettingsInit(false);
+      // Invalidate every hotel list + partner consumer query too.
+      invalidateSuperAdminHotels(queryClient, hotelId);
+      invalidateHotelSettings(queryClient, hotelId);
+      // Only re-seed sections that succeeded so unsaved edits in failed sections aren't wiped.
+      const failed = new Set(errors.map((e) => e.section));
+      if (!failed.has(t("sectionIdentity"))) setIdentityInit(false);
+      if (!failed.has("Hotel Admin Details")) setAdminDetailInit(false);
+      if (!failed.has(t("sectionGst"))) setGstInit(false);
+      if (!failed.has(t("sectionRooms"))) setRoomsInit(false);
+      if (!failed.has(t("sectionRoomTypes"))) setTypesInit(false);
+      if (!failed.has(t("sectionRequirements"))) setServicesInit(false);
+      if (!failed.has(t("sectionSettings"))) setSettingsInit(false);
     },
     onError: (e) => toast.error(errMsg(e, tc("error"))),
   });

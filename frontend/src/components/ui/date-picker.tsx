@@ -180,9 +180,12 @@ export function DatePicker({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
-    // Close on outside scroll (panel is fixed; page scroll misaligns it).
+    // Reposition or close on ancestor scroll (panel is fixed; nested container/table
+    // scroll events that don't affect our trigger stay open on Android).
     const onScroll = (e: Event) => {
-      if (panelRef.current && panelRef.current.contains(e.target as Node)) return;
+      const t = e.target;
+      if (panelRef.current && t instanceof Node && panelRef.current.contains(t)) return;
+      if (t instanceof Node && rootRef.current && !t.contains(rootRef.current)) return;
       close();
     };
     document.addEventListener("pointerdown", onPointerDown);

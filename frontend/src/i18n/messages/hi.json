@@ -1611,7 +1611,10 @@
     "searching": "खोज रहे हैं…"
   },
   "tour": {
-    "helpButton": "टूर लें",
+    "helpButton": "सहायता और टूर",
+    "helpMenuTitle": "सहायता और लर्निंग",
+    "takeTour": "गाइडेड टूर लें",
+    "guideDemo": "गाइड और डेमो",
     "next": "आगे →",
     "back": "← पीछे",
     "finish": "समाप्त",

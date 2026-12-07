@@ -24,6 +24,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateSuperAdminHotels } from "@/lib/query-invalidation";
 import type { LucideIcon } from "lucide-react";
 import {
   IndianRupee,
@@ -129,11 +130,11 @@ function RecordPaymentButton({ onSuccess }: { readonly onSuccess: () => void }) 
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // Load hotels for the dropdown
+  // Load all hotels for the dropdown (including expired/suspended so renewals work)
   const hotels = useQuery({
     queryKey: ["admin-hotels-simple"],
     queryFn: () => apiFetch<{ items: Array<{ id: string; name: string }> }>(
-      "/api/v1/super-admin/hotels?status=active&limit=100"
+      "/api/v1/super-admin/hotels?limit=100"
     ),
     enabled: open,
     staleTime: 60_000,
@@ -183,7 +184,7 @@ function RecordPaymentButton({ onSuccess }: { readonly onSuccess: () => void }) 
         Record Payment
       </Button>
 
-      <Dialog open={open} onOpenChange={(v) => !v && setOpen(false)}>
+      <Dialog open={open} onOpenChange={(v) => { if (!v) { setOpen(false); setError(null); } }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Record Manual Payment</DialogTitle>
@@ -389,9 +390,9 @@ export default function AdminBillingHistoryPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <main className="overflow-y-auto p-4 space-y-6 sm:p-6">
+    <main className="p-4 space-y-6 sm:p-6">
       {/* Page header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground sm:text-2xl">
             {t("billingHistoryTitle")}
@@ -401,7 +402,12 @@ export default function AdminBillingHistoryPage() {
           </p>
         </div>
         {/* SA can manually record a payment (offline cash / bank transfer) */}
-        <RecordPaymentButton onSuccess={() => queryClient.invalidateQueries({ queryKey: ["admin-billing-history"] })} />
+        <RecordPaymentButton
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ["admin-billing-history"] });
+            invalidateSuperAdminHotels(queryClient);
+          }}
+        />
       </div>
 
       {/* ── 7 Summary stat cards (always ALL-TIME) ─────────────────────── */}
@@ -584,7 +590,7 @@ export default function AdminBillingHistoryPage() {
             <td className="px-4 py-3 whitespace-nowrap">
               {row.txn_ref ? (
                 <div className="flex items-center gap-1.5 font-mono text-xs">
-                  <span className="rounded bg-muted/60 px-1.5 py-0.5 font-semibold text-foreground select-all">
+                  <span className="rounded bg-muted/60 px-1.5 py-0.5 font-semibold text-foreground">
                     {row.txn_ref}
                   </span>
                   <button
@@ -593,11 +599,11 @@ export default function AdminBillingHistoryPage() {
                       navigator.clipboard.writeText(row.txn_ref!);
                       toast.success(t("txnCopied"));
                     }}
-                    className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    className="flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                     title={t("copyTxnRef")}
                     aria-label={t("copyTxnRef")}
                   >
-                    <Copy className="size-3" />
+                    <Copy className="size-3.5" />
                   </button>
                 </div>
               ) : (

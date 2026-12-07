@@ -54,8 +54,13 @@ export default function AdminPasswordRequestsPage() {
         method: "POST",
         body: { new_password: password },
       }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       toast.success(t("passwordResetIssued"));
+      setPasswords((prev) => {
+        const next = { ...prev };
+        delete next[vars.userId];
+        return next;
+      });
       invalidate();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),

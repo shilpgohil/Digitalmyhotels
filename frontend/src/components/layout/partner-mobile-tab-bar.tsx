@@ -193,6 +193,7 @@ export function PartnerMobileTabBar() {
       className="lg:hidden shrink-0 w-full z-30 bg-transparent px-2.5 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pointer-events-none select-none"
     >
       <nav
+        data-tour="mobile-tabbar"
         className="pointer-events-auto mx-auto w-full max-w-[430px] glass-tabbar-warm border border-slate-900/[0.08] dark:border-white/[0.1] rounded-full h-[60px] flex items-stretch justify-around px-1 shadow-[0_4px_24px_-2px_rgba(0,0,0,0.12)]"
         aria-label="Mobile navigation"
       >

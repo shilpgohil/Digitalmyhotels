@@ -130,6 +130,19 @@ export function fmtINR(value: string | number | null | undefined): string {
   return `₹${Math.round(n).toLocaleString("en-IN")}`;
 }
 
+/** Format an invoice / receipt INR amount cleanly without unnecessary `.00`
+ *  trailing decimals while still preserving genuine paise (e.g. `1700.50`). */
+export function fmtInvoiceINR(value: string | number | null | undefined): string {
+  const n = typeof value === "string" ? Number.parseFloat(value) : (value ?? 0);
+  if (!Number.isFinite(n)) return "₹0";
+  const rounded = Math.round(n * 100) / 100;
+  const hasPaise = Math.abs(rounded - Math.trunc(rounded)) > 0.001;
+  return `₹${rounded.toLocaleString("en-IN", {
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: hasPaise ? 2 : 0,
+  })}`;
+}
+
 /**
  * Format a UTC ISO datetime as a full locale-aware string → "31 Aug 2026, 14:30:05".
  * Use for audit logs and other verbose displays.

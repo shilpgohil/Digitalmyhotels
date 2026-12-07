@@ -376,6 +376,7 @@ function CreateMemberDialog({ onCreated }: { onCreated: () => void }) {
   const tc = useTranslations("common");
   const api = useApi();
   const [open, setOpen] = useState(false);
+  const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [roleCode, setRoleCode] = useState<string>("manager");
@@ -397,6 +398,7 @@ function CreateMemberDialog({ onCreated }: { onCreated: () => void }) {
     onSuccess: () => {
       toast.success(t("memberCreated"));
       setOpen(false);
+      setFormKey((k) => k + 1);
       setError(null);
       setRoleCode("manager");
       setDepartment("management");
@@ -411,6 +413,7 @@ function CreateMemberDialog({ onCreated }: { onCreated: () => void }) {
       onOpenChange={(next) => {
         setOpen(next);
         if (next) {
+          setFormKey((k) => k + 1);
           setError(null);
           setRoleCode("manager");
           setDepartment("management");
@@ -426,6 +429,7 @@ function CreateMemberDialog({ onCreated }: { onCreated: () => void }) {
           <DialogTitle>{t("addMember")}</DialogTitle>
         </DialogHeader>
         <form
+          key={formKey}
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -573,6 +577,7 @@ function ResetPasswordDialog({
           </DialogTitle>
         </DialogHeader>
         <form
+          key={member?.membership_id ?? "none"}
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();

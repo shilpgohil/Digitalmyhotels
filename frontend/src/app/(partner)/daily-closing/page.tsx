@@ -50,6 +50,7 @@ function DailyClosingContent() {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["closing-today", activeHotelId] });
     queryClient.invalidateQueries({ queryKey: ["closings", activeHotelId] });
+    queryClient.invalidateQueries({ queryKey: ["smart-dashboard", activeHotelId] });
   };
 
   const closeDay = useMutation({
@@ -57,6 +58,7 @@ function DailyClosingContent() {
       api("/api/v1/ops/daily-closing/close", { method: "POST", body: { notes: notes || null } }),
     onSuccess: () => {
       toast.success(t("dayClosed"));
+      setNotes("");
       invalidate();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),

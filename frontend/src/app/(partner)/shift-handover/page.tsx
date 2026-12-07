@@ -61,6 +61,8 @@ function ShiftHandoverContent() {
       toast.success(t("handoverCreated"));
       setOpening("");
       setClosing("");
+      setToName("");
+      setNotes("");
       queryClient.invalidateQueries({ queryKey: ["handovers", activeHotelId] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),

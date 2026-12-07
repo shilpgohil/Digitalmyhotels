@@ -180,6 +180,9 @@ function ExpensesContent() {
     // Refresh vendor list so newly-added vendors appear in the dropdown
     // immediately without requiring a page reload (client 17/09 report).
     queryClient.invalidateQueries({ queryKey: ["expense-vendors", activeHotelId] });
+    queryClient.invalidateQueries({ queryKey: ["closing-today", activeHotelId] });
+    queryClient.invalidateQueries({ queryKey: ["closings", activeHotelId] });
+    queryClient.invalidateQueries({ queryKey: ["smart-dashboard", activeHotelId] });
   };
 
   const act = useMutation({
@@ -561,6 +564,8 @@ function AddVendorDialog({ onDone }: { onDone: () => void }) {
       toast.success(t("vendorCreated"));
       setOpen(false);
       setName("");
+      setPhone("");
+      setGstin("");
       onDone();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),

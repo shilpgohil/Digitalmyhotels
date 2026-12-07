@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.errors import ConflictError, NotFoundError, ValidationAppError
 from app.core.tenant import TenantContext
-from app.domain.gst import money
+from app.domain.gst import format_inr, money
 from app.domain.room_status import RoomStatus
 from app.models.booking import Booking, BookingRoom
 from app.models.guest import Guest
@@ -1323,7 +1323,7 @@ async def render_booking_voucher_pdf(
         return str(text).translate(_trans).encode("latin-1", errors="replace").decode("latin-1")
 
     def inr(value: object) -> str:
-        return f"Rs. {value}"
+        return format_inr(value)
 
     NAVY = (14, 26, 51)
     MUTED = (110, 120, 138)
@@ -1445,11 +1445,11 @@ async def render_booking_voucher_pdf(
         pdf.cell(42, 7, latin1(val), align="R", new_x="LMARGIN", new_y="NEXT")
         pdf.line(14, pdf.get_y(), 196, pdf.get_y())
 
-    voucher_row("Estimated Room Tariff & Charges", inr(f"{booking.total_amount:.2f}"))
+    voucher_row("Estimated Room Tariff & Charges", inr(booking.total_amount))
     voucher_row(
-        f"Advance Received ({pay_methods})", inr(f"{advance_paid:.2f}"), color=GOLD, bold=True
+        f"Advance Received ({pay_methods})", inr(advance_paid), color=GOLD, bold=True
     )
-    voucher_row("Balance Payable at Check-In", inr(f"{booking.due_amount:.2f}"), bold=True)
+    voucher_row("Balance Payable at Check-In", inr(booking.due_amount), bold=True)
 
     if booking.special_requests and booking.special_requests.strip():
         pdf.ln(5)
@@ -1581,7 +1581,7 @@ async def render_registration_slip_pdf(
         return str(text).translate(_trans).encode("latin-1", errors="replace").decode("latin-1")
 
     def inr(value: object) -> str:
-        return f"Rs. {value}"
+        return format_inr(value)
 
     NAVY = (14, 26, 51)
     MUTED = (110, 120, 138)
@@ -1726,9 +1726,9 @@ async def render_registration_slip_pdf(
         pdf.cell(42, 6.5, latin1(val), align="R", new_x="LMARGIN", new_y="NEXT")
         pdf.line(14, pdf.get_y(), 196, pdf.get_y())
 
-    slip_row("Room Charges (Estimated Total)", inr(f"{booking.total_amount:.2f}"))
-    slip_row("Payments / Advance Received", inr(f"{total_paid:.2f}"), color=GOLD, bold=True)
-    slip_row("Current Folio Balance", inr(f"{booking.due_amount:.2f}"), bold=True)
+    slip_row("Room Charges (Estimated Total)", inr(booking.total_amount))
+    slip_row("Payments / Advance Received", inr(total_paid), color=GOLD, bold=True)
+    slip_row("Current Folio Balance", inr(booking.due_amount), bold=True)
 
     pdf.ln(6)
 

@@ -48,7 +48,7 @@ function readAllCustomersFlag(): boolean {
 function EditProfileDialog() {
   const t = useTranslations("admin");
   const tc = useTranslations("common");
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [open, setOpen] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -77,11 +77,9 @@ function EditProfileDialog() {
       });
       toast.success(t("profileUpdated"));
       setOpen(false);
-      // Bust the sessionStorage user cache so reload fetches fresh data,
-      // not stale cached name. (Without this, the reload would re-apply
-      // the old name from the cache — #11 profile edit missing invalidation.)
+      // Sync updated profile seamlessly in SPA state without a hard browser reload.
       setCachedUser(null);
-      window.location.reload();
+      await refreshUser();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : tc("error"));
     } finally {
@@ -161,17 +159,19 @@ function PlatformPaymentSection() {
 
   const [upiId, setUpiId] = useState("");
   const [payeeName, setPayeeName] = useState("");
+  const [configInit, setConfigInit] = useState(false);
   const [qrBlobUrl, setQrBlobUrl] = useState<string | null>(null);
   const [qrPolling, setQrPolling] = useState(false);
   const qrBlobRef = useRef<string | null>(null);
 
-  // Seed from DB when loaded
+  // Seed from DB once so background query refetches don't overwrite unsaved edits
   useEffect(() => {
-    if (config.data) {
+    if (config.data && !configInit) {
       setUpiId(config.data.platform_upi_id ?? "");
       setPayeeName(config.data.platform_upi_payee_name ?? "");
+      setConfigInit(true);
     }
-  }, [config.data]);
+  }, [config.data, configInit]);
 
   // Cleanup blob URL on unmount
   useEffect(() => () => { if (qrBlobRef.current) URL.revokeObjectURL(qrBlobRef.current); }, []);
@@ -225,6 +225,8 @@ function PlatformPaymentSection() {
     onSuccess: () => {
       toast.success("Logo uploaded — QR will now show the brand logo in centre.");
       setLogoFile(null);
+      queryClient.invalidateQueries({ queryKey: ["sa-platform-config"] });
+      queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
       // Refresh QR preview to reflect new logo
       void fetchQrPreview();
     },
@@ -241,7 +243,9 @@ function PlatformPaymentSection() {
     }),
     onSuccess: () => {
       toast.success("Platform UPI saved — hotel owners can now scan to pay.");
+      setConfigInit(false);
       queryClient.invalidateQueries({ queryKey: ["sa-platform-config"] });
+      queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
       void fetchQrPreview();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),

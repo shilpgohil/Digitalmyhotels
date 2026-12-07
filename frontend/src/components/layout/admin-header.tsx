@@ -1,8 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Bell, Menu, User } from "lucide-react";
+import { BookOpen, CircleHelp, ExternalLink, Search, Bell, Menu, User } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -71,7 +79,29 @@ export function AdminHeader() {
   const { user } = useAuth();
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [helpOpen, setHelpOpen] = useState(false);
   const pendingCount = useAdminPendingCount();
+
+  // Open Help & Learning menu with "?" keyboard shortcut outside inputs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setHelpOpen((prev) => !prev);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +128,35 @@ export function AdminHeader() {
       </form>
 
       {/* Right side */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <DropdownMenu open={helpOpen} onOpenChange={setHelpOpen}>
+          <DropdownMenuTrigger
+            className="flex size-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            aria-label="Help & Guide"
+            title="Help & Guide (?)"
+          >
+            <CircleHelp className="size-4" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuLabel>Help &amp; Learning</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              render={
+                <a
+                  href="https://digitalmyhotels.com/guide-demo/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setHelpOpen(false)}
+                />
+              }
+            >
+              <BookOpen className="size-4 text-gold-600" aria-hidden />
+              <span className="flex-1">Guide &amp; Demo</span>
+              <ExternalLink className="size-3.5 opacity-60" aria-hidden />
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         {/* Bell icon — shows count of pending renewal + password requests.
             Clicking navigates to the renewal requests page for quick action. */}
         <button

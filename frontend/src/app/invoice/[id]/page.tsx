@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { fmtInvoiceINR as fmtINR } from "@/lib/formatting";
 
 interface InvoiceItem {
   id: string;
@@ -55,15 +56,6 @@ interface PublicInvoiceData {
   due_amount: string;
   items: InvoiceItem[];
   pdf_url: string;
-}
-
-function fmtINR(val: string | number): string {
-  const n = typeof val === "number" ? val : Number.parseFloat(val || "0");
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(n);
 }
 
 function fmtDate(d?: string | null): string {
@@ -372,28 +364,28 @@ export default function PublicInvoicePage({
           </div>
 
           {/* Action buttons */}
-          <div className="p-5 sm:p-7 bg-slate-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
-            <p className="text-xs text-slate-500">
+          <div className="p-5 sm:p-7 bg-slate-50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between print:hidden">
+            <p className="text-xs text-slate-500 min-w-0 flex-1">
               Need a physical copy? Download the official PDF or print directly.
             </p>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center md:justify-end gap-2 w-full md:w-auto min-w-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => window.open(`/invoice/${id}?print=1`, "_blank", "noopener,noreferrer")}
-                className="gap-2 w-full sm:w-auto justify-center"
+                className="gap-2 w-full sm:w-auto justify-center whitespace-normal text-center leading-tight h-auto min-h-[42px] py-2"
               >
                 <Printer className="size-4 shrink-0" />
-                Print
+                <span>Print</span>
               </Button>
               <Button
                 type="button"
                 onClick={handleDownloadPdf}
                 disabled={downloading}
-                className="gap-2 bg-navy-950 hover:bg-navy-900 text-white w-full sm:w-auto justify-center"
+                className="gap-2 bg-navy-950 hover:bg-navy-900 text-white w-full sm:w-auto justify-center whitespace-normal text-center leading-tight h-auto min-h-[42px] py-2"
               >
                 <Download className="size-4 text-gold-400 shrink-0" />
-                {downloading ? "Opening & Downloading..." : "Download Official PDF"}
+                <span>{downloading ? "Opening & Downloading..." : "Download Official PDF"}</span>
               </Button>
             </div>
           </div>

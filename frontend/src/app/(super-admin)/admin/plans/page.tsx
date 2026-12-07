@@ -9,7 +9,7 @@
  *   "Choose Plan" list but is never deleted (existing subscriptions keep it).
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -42,7 +42,11 @@ export default function AdminPlansPage() {
       apiFetch<SubscriptionPlanOut[]>("/api/v1/super-admin/plans?include_inactive=true"),
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-plans"] });
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin-plans"] });
+    queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
+    queryClient.invalidateQueries({ queryKey: ["subscription-me"] });
+  };
 
   const toggleMutation = useMutation({
     mutationFn: (plan: SubscriptionPlanOut) =>
@@ -171,8 +175,13 @@ function EditPlanDialog({
   const [featText, setFeatText] = useState<string>("");
   const [showPreview, setShowPreview] = useState(false);
 
-  // Seed textarea state when plan changes
+  // Seed and clear modal state whenever opened plan changes
   const planKey = plan?.id ?? "none";
+  useEffect(() => {
+    setError(null);
+    setShowPreview(false);
+    setFeatText(plan?.description ?? "");
+  }, [plan]);
 
   const mutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>

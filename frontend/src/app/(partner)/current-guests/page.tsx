@@ -484,7 +484,7 @@ function CurrentGuestsContent() {
                         <span
                           title={
                             Number(entry.due_amount) > 0
-                              ? `Auto-checkout pending — collect ₹${entry.due_amount} first`
+                              ? `Auto-checkout pending — collect ${fmtINR(entry.due_amount)} first`
                               : "Auto-checkout pending (sweep runs every 15 min)"
                           }
                         >
@@ -882,7 +882,7 @@ function StayDetailDialog({
     // so its booking/payments queries can load, but no modal flashes behind
     // the browser print window.
     <Dialog open={entry !== null && !autoPrint} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:w-full sm:max-w-xl max-h-[90dvh] flex flex-col p-0 overflow-hidden gap-0">
+      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-xl max-h-[90dvh] flex flex-col p-0 overflow-hidden gap-0">
         <DialogHeader className="p-4 sm:p-6 pb-3 pr-12 mb-0 border-b shrink-0">
           <DialogTitle>
             {t("stayDetails")} — {entry?.booking_number}
@@ -1002,7 +1002,7 @@ function StayDetailDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => onShareWhatsApp(entry)}
-                className="h-9 gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 w-full sm:w-auto"
+                className="min-h-9 h-auto py-1.5 gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 w-full sm:w-auto whitespace-normal text-center leading-tight"
               >
                 <Share2 className="size-3.5 shrink-0" aria-hidden />
                 <span>{t("shareStaySlipWhatsApp")}</span>
@@ -1022,7 +1022,7 @@ function StayDetailDialog({
                     setBusyAction(null);
                   }
                 }}
-                className="h-9 gap-1.5 flex-1 min-w-[138px] sm:flex-initial sm:w-auto"
+                className="min-h-9 h-auto py-1.5 gap-1.5 flex-1 min-w-[128px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
                 title="Attach PDF file to WhatsApp or apps"
               >
                 {busyAction === "share" ? (
@@ -1047,7 +1047,7 @@ function StayDetailDialog({
                     setBusyAction(null);
                   }
                 }}
-                className="h-9 gap-1.5 flex-1 min-w-[146px] sm:flex-initial sm:w-auto"
+                className="min-h-9 h-auto py-1.5 gap-1.5 flex-1 min-w-[136px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
               >
                 {busyAction === "download" ? (
                   <Loader2 className="size-3.5 animate-spin shrink-0" aria-hidden />
@@ -1062,7 +1062,7 @@ function StayDetailDialog({
             <Button
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 sm:h-[42px] items-center justify-center rounded-lg bg-[#d1d1d1] px-4 sm:px-5 text-sm font-medium text-foreground hover:bg-[#bebebe] transition-colors flex-1 min-w-[92px] sm:flex-initial sm:w-auto"
+              className="inline-flex min-h-10 sm:min-h-[42px] h-auto py-2 items-center justify-center rounded-lg bg-[#d1d1d1] px-4 sm:px-5 text-sm font-medium text-foreground hover:bg-[#bebebe] transition-colors flex-1 min-w-[88px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
             >
               {tc("cancel")}
             </Button>
@@ -1071,7 +1071,7 @@ function StayDetailDialog({
               type="button"
               onClick={() => { printRegistration(); onClose(); }}
               disabled={!b}
-              className="h-10 sm:h-[42px] gap-1.5 flex-[2] min-w-[180px] sm:flex-initial sm:w-auto px-4"
+              className="min-h-10 sm:min-h-[42px] h-auto py-2 gap-1.5 flex-[2] min-w-[160px] sm:flex-initial sm:w-auto px-4 whitespace-normal text-center leading-tight"
             >
               <Printer className="size-4 shrink-0" aria-hidden />
               <span>{t("printRegistration")}</span>

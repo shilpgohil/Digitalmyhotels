@@ -26,6 +26,7 @@ import { useImageEditor } from "@/components/media/image-editor";
 import { fmtINR } from "@/lib/formatting";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { cn } from "@/lib/utils";
+import { invalidateHotelSettings } from "@/lib/query-invalidation";
 import type {
   GstSettingsOut,
   HotelOut,
@@ -294,7 +295,7 @@ function HotelProfileForm() {
     },
     onSuccess: () => {
       onSaved();
-      queryClient.invalidateQueries({ queryKey: ["hotel", activeHotelId] });
+      invalidateHotelSettings(queryClient, activeHotelId);
     },
     onError,
   });
@@ -305,6 +306,7 @@ function HotelProfileForm() {
 
   return (
     <form
+      key={hotel.dataUpdatedAt}
       className="max-w-2xl space-y-4 rounded-lg border bg-card p-6"
       onSubmit={(e) => {
         e.preventDefault();
@@ -371,6 +373,7 @@ function PoliciesForm() {
 
   const [cinTime, setCinTime] = useState("");
   const [coutTime, setCoutTime] = useState("");
+  const [policiesInit, setPoliciesInit] = useState(false);
 
   const settings = useQuery({
     queryKey: ["hotel-settings", activeHotelId],
@@ -379,11 +382,12 @@ function PoliciesForm() {
   });
 
   useEffect(() => {
-    if (settings.data) {
+    if (settings.data && !policiesInit) {
       setCinTime(settings.data.check_in_time.slice(0, 5));
       setCoutTime(settings.data.check_out_time.slice(0, 5));
+      setPoliciesInit(true);
     }
-  }, [settings.data]);
+  }, [settings.data, policiesInit]);
 
   const mutation = useMutation({
     mutationFn: (form: FormData) => {
@@ -403,9 +407,10 @@ function PoliciesForm() {
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       onSaved();
-      queryClient.invalidateQueries({ queryKey: ["hotel-settings", activeHotelId] });
+      await queryClient.invalidateQueries({ queryKey: ["hotel-settings", activeHotelId] });
+      setPoliciesInit(false);
     },
     onError,
   });
@@ -417,6 +422,7 @@ function PoliciesForm() {
 
   return (
     <form
+      key={settings.dataUpdatedAt}
       className="max-w-2xl space-y-4 rounded-lg border bg-card p-6"
       onSubmit={(e) => {
         e.preventDefault();
@@ -776,7 +782,7 @@ function GstForm() {
     // causing a second save to silently revert the change (client: "GST Update
     // not working" — 19/09/2026).
     <form
-      key={`${data.gst_mode}|${data.gstin ?? ""}`}
+      key={`${data.gst_mode}|${data.gstin ?? ""}|${gst.dataUpdatedAt}`}
       className="max-w-2xl space-y-4 rounded-lg border bg-card p-6"
       onSubmit={(e) => {
         e.preventDefault();
@@ -931,9 +937,9 @@ function UpiConfigPanel() {
     onSuccess: (result) => {
       toast.success(t("upiSaved"));
       const prevVersion = data.qr_version;
-      // Optimistically update config version in cache immediately.
+      // Optimistically update config version in cache immediately & invalidate all QR consumers.
       queryClient.setQueryData(["payment-config", activeHotelId], result);
-      queryClient.invalidateQueries({ queryKey: ["hotel-qr-png"] });
+      invalidateHotelSettings(queryClient, activeHotelId);
       // Then wait for the QR to regenerate.
       void pollForQr(prevVersion);
     },
@@ -974,9 +980,9 @@ function UpiConfigPanel() {
       toast.success(t("logoUploaded"));
       const prevVersion = data.qr_version;
       queryClient.setQueryData(["payment-config", activeHotelId], result);
-      // Refresh the sidebar brand logo (PartnerBrand caches the blob URL).
+      // Refresh the sidebar brand logo (PartnerBrand caches the blob URL) & QR consumers.
       queryClient.invalidateQueries({ queryKey: ["hotel-logo", activeHotelId] });
-      queryClient.invalidateQueries({ queryKey: ["hotel-qr-png"] });
+      invalidateHotelSettings(queryClient, activeHotelId);
       void pollForQr(prevVersion);
     },
     onError: (error) =>

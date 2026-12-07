@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateSuperAdminHotels } from "@/lib/query-invalidation";
 import {
   AlertTriangle,
   CheckCircle,
@@ -618,9 +619,7 @@ export default function AddHotelPage() {
       }
       // Clear draft after successful creation.
       try { localStorage.removeItem("dmh.addHotelDraft"); } catch { /* ignore */ }
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-list"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels"] });
-      queryClient.invalidateQueries({ queryKey: ["platform-dashboard"] });
+      invalidateSuperAdminHotels(queryClient);
       // Stay on this page to show the QR (if UPI was configured).
       // The action bar swaps to a "View Hotels" button once hotel is created.
       setCreatedHotelId(hotel.id);
@@ -638,8 +637,8 @@ export default function AddHotelPage() {
     ownerPassword.length >= 8;
 
   // --- Additional member helpers ---
-  let memberKeySeq = 0;
-  const nextMemberKey = () => `m${++memberKeySeq}`;
+  const memberKeySeqRef = useRef(0);
+  const nextMemberKey = () => `m${++memberKeySeqRef.current}`;
   const addMember = () =>
     setAdditionalMembers((prev) => [
       ...prev,

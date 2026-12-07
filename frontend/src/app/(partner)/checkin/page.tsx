@@ -33,7 +33,7 @@
  */
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -6383,6 +6383,7 @@ function CheckinContent() {
   const tc = useTranslations("common");
   const api = useApi();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { activeHotelId } = useAuth();
   const [selectedBooking, setSelectedBooking] = useState<BookingOut | null>(null);
@@ -6452,11 +6453,11 @@ function CheckinContent() {
   const defaultInTime = hotelSettings.data?.check_in_time?.slice(0, 5);
   const defaultOutTime = hotelSettings.data?.check_out_time?.slice(0, 5);
 
-  // Check-in changes room state AND money (advance collected) — refresh both
-  // families across every page (plan Part 6).
+  // Check-in changes room state, money, and guest records — refresh all families.
   const invalidate = () => {
     invalidateRoomState(queryClient);
     invalidateMoney(queryClient);
+    queryClient.invalidateQueries({ queryKey: ["guests", activeHotelId] });
   };
 
   if (pendingBookingId && !selectedBooking && !deepLinkBooking.isError) {
@@ -6483,11 +6484,17 @@ function CheckinContent() {
             onBack={() => {
               safeRemoveSession(checkinSessionKey(activeHotelId));
               setSelectedBooking(null);
+              if (searchParams.has("booking") || searchParams.has("new")) {
+                router.replace("/checkin");
+              }
             }}
             onDone={() => {
               safeRemoveSession(checkinSessionKey(activeHotelId));
               setSelectedBooking(null);
               invalidate();
+              if (searchParams.has("booking") || searchParams.has("new")) {
+                router.replace("/checkin");
+              }
             }}
           />
         </main>

@@ -4,6 +4,7 @@ from app.domain.gst import (
     GstRates,
     calculate_gst,
     extract_taxable_from_inclusive,
+    format_inr,
     money,
 )
 
@@ -95,3 +96,16 @@ class TestInclusiveMode:
         b = calculate_gst(Decimal("1000.00"), RATES, inclusive=True, is_registered=False)
         assert b.total_tax == Decimal("0.00")
         assert b.total_amount == Decimal("1000.00")
+
+
+class TestFormatInr:
+    def test_strips_unnecessary_zero_decimals(self) -> None:
+        assert format_inr(Decimal("1700.00")) == "Rs. 1,700"
+        assert format_inr("123456.00") == "Rs. 1,23,456"
+        assert format_inr(0) == "Rs. 0"
+        assert format_inr(None) == "Rs. 0"
+
+    def test_keeps_real_paise_and_prefixes(self) -> None:
+        assert format_inr(Decimal("1700.50")) == "Rs. 1,700.50"
+        assert format_inr(Decimal("-500.00")) == "-Rs. 500"
+        assert format_inr(Decimal("2500.00"), prefix="INR ") == "INR 2,500"

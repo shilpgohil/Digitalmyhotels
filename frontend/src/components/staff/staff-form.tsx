@@ -196,6 +196,10 @@ export function StaffForm({
       toast.success(existing ? t("staffUpdatedToast") : t("staffCreatedToast"));
       queryClient.invalidateQueries({ queryKey: ["staff", activeHotelId] });
       queryClient.invalidateQueries({ queryKey: ["team", activeHotelId] });
+      queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance-history"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance-calendar"] });
       onDone(staffId);
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : tc("error")),

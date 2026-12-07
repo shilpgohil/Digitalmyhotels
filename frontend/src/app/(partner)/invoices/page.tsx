@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { FileText, MessageCircle, Printer, Share2 } from "lucide-react";
+import { Download, FileText, MessageCircle, Printer, Share2 } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -516,7 +516,7 @@ function InvoicesContent() {
               <Button
                 variant="outline"
                 size="sm"
-                className="flex-1 min-w-[120px] sm:flex-initial sm:w-auto"
+                className="flex-1 min-w-[110px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight h-auto min-h-8 py-1.5"
                 onClick={() => {
                   const prevTitle = document.title;
                   document.title = `${invoice.guest_name || "Guest"} (${invoice.invoice_number}) - ${hotel.data?.name || "Hotel"}`;
@@ -530,9 +530,18 @@ function InvoicesContent() {
                 {tp("print")}
               </Button>
               <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 min-w-[125px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight h-auto min-h-8 py-1.5"
+                onClick={() => void downloadPdf(invoice.id)}
+              >
+                <Download className="size-4 shrink-0" aria-hidden />
+                {t("downloadPdf")}
+              </Button>
+              <Button
                 variant="default"
                 size="sm"
-                className="flex-1 min-w-[135px] sm:flex-initial sm:w-auto"
+                className="flex-1 min-w-[125px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight h-auto min-h-8 py-1.5"
                 disabled={sharingPdf}
                 onClick={() => void shareInvoiceWhatsApp()}
               >
@@ -542,7 +551,7 @@ function InvoicesContent() {
               <Button
                 variant="outline"
                 size="sm"
-                className="flex-1 min-w-[140px] sm:flex-initial sm:w-auto"
+                className="flex-1 min-w-[130px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight h-auto min-h-8 py-1.5"
                 disabled={sharingPdf}
                 onClick={() => void shareInvoiceNativeFile()}
                 title="Attach PDF file to WhatsApp or apps"

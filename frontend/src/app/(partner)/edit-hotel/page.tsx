@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateHotelSettings } from "@/lib/query-invalidation";
 import { ChevronDown, ChevronUp, ImagePlus, MapPin, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { InlineSpinner } from "@/components/ui/inline-spinner";
 import { PartnerHeader } from "@/components/layout/partner-header";
@@ -458,7 +459,7 @@ function EditHotelContent() {
     onSuccess: () => {
       toast.success(t("logoUploaded"));
       setLogoVersion((v) => v + 1);
-      queryClient.invalidateQueries({ queryKey: ["payment-config", activeHotelId] });
+      invalidateHotelSettings(queryClient, activeHotelId);
       // Refresh the sidebar brand logo (PartnerBrand caches the blob URL).
       queryClient.invalidateQueries({ queryKey: ["hotel-logo", activeHotelId] });
     },
@@ -797,13 +798,15 @@ function EditHotelContent() {
         queryClient.refetchQueries({ queryKey: ["room-types", activeHotelId] }),
         queryClient.refetchQueries({ queryKey: ["hotel-services", activeHotelId] }),
       ]);
-      // Now safe to reset: the cache already holds the confirmed server state.
-      setIdentityInit(false);
-      setGstInit(false);
-      setRoomsInit(false);
-      setTypesInit(false);
-      setServicesInit(false);
-      setSettingsInit(false);
+      invalidateHotelSettings(queryClient, activeHotelId);
+      // Only re-seed sections that succeeded so unsaved edits in failed sections stay intact.
+      const failed = new Set(errors.map((e) => e.section));
+      if (!failed.has(t("sectionIdentity"))) setIdentityInit(false);
+      if (!failed.has(t("sectionGst"))) setGstInit(false);
+      if (!failed.has(t("sectionRooms"))) setRoomsInit(false);
+      if (!failed.has(t("sectionRoomTypes"))) setTypesInit(false);
+      if (!failed.has(t("sectionRequirements"))) setServicesInit(false);
+      if (!failed.has(t("sectionSettings"))) setSettingsInit(false);
     },
     onError: (e) => toast.error(errMessage(e, tc("error"))),
   });

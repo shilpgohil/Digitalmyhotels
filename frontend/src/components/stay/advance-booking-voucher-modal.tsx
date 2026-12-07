@@ -35,7 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { fmtApiDate, fmtINR } from "@/lib/formatting";
+import { fmtApiDate, fmtINR, fmtInvoiceINR } from "@/lib/formatting";
 import { formatPaymentMethod } from "@/lib/format-payment-method";
 import { useApi } from "@/lib/api/use-api";
 import { API_BASE } from "@/lib/api/client";
@@ -131,9 +131,9 @@ export function AdvanceBookingVoucherModal({
       specialReq ? `*Special Instructions:* ${specialReq}` : "",
       ``,
       `*Financial Details:*`,
-      `Estimated Tariff: ₹${booking.total_amount}`,
-      `Advance Received: ₹${advancePaid} (${payMethod.toUpperCase()})`,
-      `Balance at Check-in: ₹${booking.due_amount}`,
+      `Estimated Tariff: ${fmtInvoiceINR(booking.total_amount)}`,
+      `Advance Received: ${fmtInvoiceINR(advancePaid)} (${payMethod.toUpperCase()})`,
+      `Balance at Check-in: ${fmtInvoiceINR(booking.due_amount)}`,
       ``,
       `*Notice:* This is an Advance Booking Confirmation & Receipt Voucher. The final Tax Invoice with GST breakdown will be issued at check-out.`,
       `We look forward to welcoming you!`,
@@ -321,7 +321,7 @@ export function AdvanceBookingVoucherModal({
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:w-full sm:max-w-[860px] max-h-[92dvh] flex flex-col p-0 overflow-hidden gap-0 border border-slate-200 shadow-2xl">
+      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[860px] max-h-[92dvh] flex flex-col p-0 overflow-hidden gap-0 border border-slate-200 shadow-2xl">
         {/* Scoped print styles for crystal-clear A4 paper vouchers */}
         <style>{`
           @media print {
@@ -566,13 +566,13 @@ export function AdvanceBookingVoucherModal({
 
         {/* Action Controls Bar */}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:pb-4 border-t bg-muted/20 shrink-0">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleCopy}
-              className="gap-1.5 text-xs h-9 px-2.5 sm:px-3 flex-1 min-w-[132px] sm:flex-initial sm:w-auto"
+              className="gap-1.5 text-xs h-auto min-h-9 py-1.5 px-2.5 sm:px-3 flex-1 min-w-[124px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
             >
               {copied ? <Check className="size-3.5 text-emerald-600 shrink-0" /> : <Copy className="size-3.5 shrink-0" />}
               <span>{copied ? "Copied" : "Copy Details"}</span>
@@ -582,7 +582,7 @@ export function AdvanceBookingVoucherModal({
               variant="outline"
               size="sm"
               onClick={handleWhatsApp}
-              className="gap-1.5 text-emerald-700 hover:text-emerald-800 text-xs h-9 px-2.5 sm:px-3 flex-1 min-w-[136px] sm:flex-initial sm:w-auto"
+              className="gap-1.5 text-emerald-700 hover:text-emerald-800 text-xs h-auto min-h-9 py-1.5 px-2.5 sm:px-3 flex-1 min-w-[128px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
             >
               <Share2 className="size-3.5 shrink-0" />
               <span>WhatsApp Guest</span>
@@ -592,7 +592,7 @@ export function AdvanceBookingVoucherModal({
               variant="outline"
               size="sm"
               onClick={handleShareNative}
-              className="gap-1.5 text-xs h-9 px-2.5 sm:px-3 flex-1 min-w-[132px] sm:flex-initial sm:w-auto"
+              className="gap-1.5 text-xs h-auto min-h-9 py-1.5 px-2.5 sm:px-3 flex-1 min-w-[124px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
               title="Attach PDF file to WhatsApp or apps"
             >
               <Share2 className="size-3.5 shrink-0" />
@@ -603,7 +603,7 @@ export function AdvanceBookingVoucherModal({
               variant="outline"
               size="sm"
               onClick={handleDownloadPdf}
-              className="gap-1.5 text-xs h-9 px-2.5 sm:px-3 flex-1 min-w-[132px] sm:flex-initial sm:w-auto sm:hidden"
+              className="gap-1.5 text-xs h-auto min-h-9 py-1.5 px-2.5 sm:px-3 flex-1 min-w-[124px] sm:flex-initial sm:w-auto whitespace-normal text-center leading-tight"
             >
               <Download className="size-3.5 shrink-0" />
               <span>Download PDF</span>
@@ -611,16 +611,6 @@ export function AdvanceBookingVoucherModal({
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleDownloadPdf}
-              className="hidden sm:inline-flex gap-1.5 text-xs h-9 px-3"
-            >
-              <Download className="size-3.5 shrink-0" />
-              Download PDF
-            </Button>
             <Button
               type="button"
               size="sm"

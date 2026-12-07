@@ -246,14 +246,15 @@ function CheckoutContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQuery.data?.check_out_time, entry?.booking_id]);
 
-  // Seed the editable expected check-out date/time from the loaded booking.
+  // Seed the editable expected check-out date/time whenever a booking is loaded
+  // (also covers reloading the same booking_id after resetForm clears fields).
   useEffect(() => {
-    if (bookingQuery.data) {
+    if (bookingQuery.data && entry && !expectedOutDate) {
       setExpectedOutDate(bookingQuery.data.check_out_date);
       setExpectedOutTime(bookingQuery.data.check_out_time?.slice(0, 5) ?? "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookingQuery.data?.id]);
+  }, [bookingQuery.data?.id, bookingQuery.dataUpdatedAt, entry?.booking_id]);
 
   const showQr = payMethod === "upi" && !!entry;
 
@@ -1427,63 +1428,63 @@ function CheckoutContent() {
                     <div className="space-y-2">
                       {!done && (
                         <Button
-                          className="h-[42px] w-full bg-navy-900 text-white hover:bg-navy-900/90"
+                          className="h-auto min-h-[42px] py-2 px-3 w-full bg-navy-900 text-white hover:bg-navy-900/90 whitespace-normal text-center leading-tight"
                           onClick={handleCheckout}
                           disabled={isPending || !quote || (needsDueAuth && !dueReason.trim())}
                         >
                           {isPending ? (
-                            <InlineSpinner size={16} className="mr-2" />
+                            <InlineSpinner size={16} className="mr-1.5 shrink-0" />
                           ) : (
-                            <LogOut className="mr-2 size-4" aria-hidden />
+                            <LogOut className="mr-1.5 size-4 shrink-0" aria-hidden />
                           )}
-                        {t("checkOutAction")}
+                        <span>{t("checkOutAction")}</span>
                         </Button>
                       )}
                       <Button
                         variant="outline"
-                        className="h-[42px] w-full"
+                        className="h-auto min-h-[42px] py-2 px-3 w-full whitespace-normal text-center leading-tight"
                         onClick={() => void printInvoice()}
                         disabled={!done || invoiceBusy}
                       >
-                        <Printer className="mr-2 size-4" aria-hidden />
-                        {tp("printInvoice")}
+                        <Printer className="mr-1.5 size-4 shrink-0" aria-hidden />
+                        <span>{tp("printInvoice")}</span>
                       </Button>
                       <Button
                         variant="outline"
-                        className="h-[42px] w-full"
+                        className="h-auto min-h-[42px] py-2 px-3 w-full whitespace-normal text-center leading-tight"
                         onClick={() => void downloadPdf()}
                         disabled={!done || invoiceBusy}
                       >
-                        <Download className="mr-2 size-4" aria-hidden />
-                        {ti("downloadPdf")}
+                        <Download className="mr-1.5 size-4 shrink-0" aria-hidden />
+                        <span>{ti("downloadPdf")}</span>
                       </Button>
                       <Button
                         variant="outline"
-                        className="h-[42px] w-full"
+                        className="h-auto min-h-[42px] py-2 px-3 w-full whitespace-normal text-center leading-tight"
                         onClick={() => void emailInvoice()}
                         disabled={!done || invoiceBusy}
                       >
-                        <Mail className="mr-2 size-4" aria-hidden />
-                        {tp("emailInvoice")}
+                        <Mail className="mr-1.5 size-4 shrink-0" aria-hidden />
+                        <span>{tp("emailInvoice")}</span>
                       </Button>
                       <Button
                         variant="outline"
-                        className="h-[42px] w-full text-success hover:text-success"
+                        className="h-auto min-h-[42px] py-2 px-3 w-full text-success hover:text-success whitespace-normal text-center leading-tight"
                         onClick={() => void openWhatsApp()}
                         disabled={!done || invoiceBusy}
                       >
-                        <MessageCircle className="mr-2 size-4" aria-hidden />
-                        WhatsApp
+                        <MessageCircle className="mr-1.5 size-4 shrink-0" aria-hidden />
+                        <span>WhatsApp</span>
                       </Button>
                       <Button
                         variant="outline"
-                        className="h-[42px] w-full"
+                        className="h-auto min-h-[42px] py-2 px-3 w-full whitespace-normal text-center leading-tight"
                         onClick={() => void sharePdfNative()}
                         disabled={!done || invoiceBusy}
                         title="Attach PDF file to WhatsApp or apps"
                       >
-                        <Share2 className="mr-2 size-4" aria-hidden />
-                        Share PDF File
+                        <Share2 className="mr-1.5 size-4 shrink-0" aria-hidden />
+                        <span>Share PDF File</span>
                       </Button>
                       {!done && (
                         <p className="text-center text-xs text-muted-foreground">

@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.errors import NotFoundError, ValidationAppError
 from app.core.tenant import TenantContext
-from app.domain.gst import GstRates, calculate_gst, money
+from app.domain.gst import GstRates, calculate_gst, format_inr, money
 from app.models.booking import Booking
 from app.models.guest import Guest
 from app.models.hotel import Hotel, HotelSettings
@@ -439,7 +439,7 @@ async def render_invoice_pdf(
         return text.translate(_trans).encode("latin-1", errors="replace").decode("latin-1")
 
     def inr(value: object) -> str:
-        return f"Rs. {value}"
+        return format_inr(value)
 
     NAVY = (14, 26, 51)
     MUTED = (110, 120, 138)
@@ -672,7 +672,7 @@ async def email_invoice(
                 f"Dear {guest.full_name},\n\n"
                 f"Please find attached your invoice {invoice.invoice_number} "
                 f"for your stay at {hotel_name}.\n\n"
-                f"Total: INR {invoice.total_amount}\n\n"
+                f"Total: {format_inr(invoice.total_amount, prefix='INR ')}\n\n"
                 f"Thank you for staying with us."
             ),
             attachments=[

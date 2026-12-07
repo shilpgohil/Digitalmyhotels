@@ -870,6 +870,9 @@ function CollectDialog({ bookingId, onDone }: { bookingId: string; onDone: () =>
       toast.success(t("paymentCollected"));
       setOpen(false);
       setAmount("");
+      setMethod("cash");
+      setPurpose("stay");
+      setReference("");
       onDone();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),
@@ -968,6 +971,9 @@ function ChargeDialog({ bookingId, onDone }: { bookingId: string; onDone: () => 
       toast.success(t("chargeAdded"));
       setOpen(false);
       setDescription("");
+      setCategory("food");
+      setQuantity("1");
+      setRate("");
       onDone();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),

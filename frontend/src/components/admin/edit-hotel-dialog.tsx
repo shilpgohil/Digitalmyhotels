@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateSuperAdminHotels } from "@/lib/query-invalidation";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,9 +79,10 @@ export function EditHotelDialog({
       toast.success(t("hotelUpdated"));
       setError(null);
       setOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-list"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotel-detail", hotelId] });
+      invalidateSuperAdminHotels(queryClient, hotelId);
+      queryClient.invalidateQueries({ queryKey: ["hotel", hotelId] });
+      queryClient.invalidateQueries({ queryKey: ["hotel-profile", hotelId] });
+      queryClient.invalidateQueries({ queryKey: ["hotel-switcher-name", hotelId] });
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : tc("error")),
   });
@@ -98,7 +100,13 @@ export function EditHotelDialog({
         <Pencil className="size-3" aria-hidden />
         {tc("edit")}
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setError(null);
+        }}
+      >
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -122,7 +130,7 @@ export function EditHotelDialog({
           )}
           {d && (
             <form
-              key={d.id}
+              key={`${d.id}:${detail.dataUpdatedAt}`}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();

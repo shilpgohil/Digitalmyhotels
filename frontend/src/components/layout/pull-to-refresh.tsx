@@ -5,57 +5,70 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { DmhEmblemLoader } from "@/components/ui/dmh-emblem-loader";
 
-/**
- * Form-heavy creation/edit routes where pull-to-refresh is disabled so staff
- * scrolling near the top of a multi-section entry screen never trigger a
- * disruptive data refetch mid-edit.
- */
-const FORM_ENTRY_PREFIXES = [
-  "/checkin",
-  "/advance-booking",
-  "/edit-hotel",
-  "/staff/new",
-  "/settings",
-  "/admin/add-hotel",
-  "/admin/settings",
-];
-
 const PULL_SLOP_PX = 10;
 const TRIGGER_DISTANCE_PX = 54;
 const MAX_VISUAL_PULL_PX = 82;
 
-function isRouteDisabled(pathname: string): boolean {
+function findActiveScrollEl(): HTMLElement | null {
+  const shell = document.querySelector<HTMLElement>('[data-slot="partner-shell"]');
+  if (shell) {
+    const shellOy = window.getComputedStyle(shell).overflowY;
+    if (shellOy === "auto" || shellOy === "scroll") return shell;
+  }
+
+  const root = document.getElementById("main-content");
+  if (root) {
+    const rootOy = window.getComputedStyle(root).overflowY;
+    if (rootOy === "auto" || rootOy === "scroll") return root;
+
+    const partnerMain = root.querySelector("main");
+    if (partnerMain instanceof HTMLElement) {
+      const oy = window.getComputedStyle(partnerMain).overflowY;
+      if (oy === "auto" || oy === "scroll") return partnerMain;
+    }
+    return partnerMain instanceof HTMLElement ? partnerMain : root;
+  }
+
+  return shell;
+}
+
+function measureHeaderBottom(scrollEl: HTMLElement): number {
+  let bottom = 56;
+  const checkEl = (el: Element | null) => {
+    if (!(el instanceof HTMLElement)) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom > bottom && rect.bottom < window.innerHeight * 0.45) {
+      bottom = rect.bottom;
+    }
+  };
+  checkEl(document.querySelector('[data-slot="partner-header"]') ?? document.querySelector("header"));
+  if (scrollEl.dataset.slot === "partner-shell") {
+    checkEl(scrollEl.querySelector('[data-slot="partner-mobile-title"]'));
+  }
+  return Math.max(52, Math.min(180, Math.round(bottom + 8)));
+}
+
+function isBlockingOverlayOpen(): boolean {
+  if (document.body.classList.contains("driver-active")) {
+    return true;
+  }
   if (
-    FORM_ENTRY_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="dialog"][data-open], [aria-modal="true"]',
     )
   ) {
     return true;
   }
-  return /^\/admin\/hotels\/[^/]+\/edit(?:\/|$)/.test(pathname);
-}
-
-function findActiveScrollEl(): HTMLElement | null {
-  const root = document.getElementById("main-content");
-  if (!root) return null;
-  const partnerMain = root.querySelector("main");
-  if (partnerMain instanceof HTMLElement) {
-    const oy = window.getComputedStyle(partnerMain).overflowY;
-    if (oy === "auto" || oy === "scroll") return partnerMain;
-  }
-  const rootOy = window.getComputedStyle(root).overflowY;
-  if (rootOy === "auto" || rootOy === "scroll") return root;
-  return partnerMain instanceof HTMLElement ? partnerMain : root;
-}
-
-function isBlockingOverlayOpen(): boolean {
-  if (document.querySelector('[role="dialog"][data-state="open"], [aria-modal="true"]')) {
-    return true;
+  const openDialogs = document.querySelectorAll('[role="dialog"]');
+  for (const dlg of openDialogs) {
+    if (dlg.getAttribute("aria-hidden") === "true") continue;
+    const rect = dlg.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return true;
   }
   const assistantEls = document.querySelectorAll('[aria-label="DMH Intelligence"]');
   for (const el of assistantEls) {
     if (el.getAttribute("aria-hidden") === "true") continue;
-    if (el.closest('[aria-hidden="true"]')) continue;
+    if (el.closest('[aria-hidden="true"], [inert]')) continue;
     return true;
   }
   return false;
@@ -65,19 +78,26 @@ function shouldIgnoreTouchTarget(target: EventTarget | null, scrollEl: HTMLEleme
   if (!(target instanceof Element)) return true;
   if (!scrollEl.contains(target)) return true;
 
+  const activeEl = document.activeElement;
   let cur: Element | null = target;
   while (cur && cur !== scrollEl) {
     const tag = cur.tagName;
     if (
-      tag === "INPUT" ||
-      tag === "TEXTAREA" ||
-      tag === "SELECT" ||
       tag === "CANVAS" ||
       cur.getAttribute("contenteditable") === "true" ||
       cur.hasAttribute("data-no-pull-refresh") ||
       cur.getAttribute("role") === "dialog" ||
       cur.getAttribute("aria-modal") === "true"
     ) {
+      return true;
+    }
+    if (tag === "TEXTAREA" && cur instanceof HTMLTextAreaElement) {
+      if (cur === activeEl || cur.scrollHeight > cur.clientHeight + 2) return true;
+    }
+    if (tag === "INPUT" && cur instanceof HTMLInputElement) {
+      if (cur === activeEl || cur.type === "range" || cur.type === "file") return true;
+    }
+    if (tag === "SELECT" && cur === activeEl) {
       return true;
     }
     const slot = cur.getAttribute("data-slot");
@@ -95,7 +115,7 @@ function shouldIgnoreTouchTarget(target: EventTarget | null, scrollEl: HTMLEleme
       if (
         (oy === "auto" || oy === "scroll") &&
         cur.scrollHeight > cur.clientHeight + 2 &&
-        cur.scrollTop > 0
+        cur.scrollTop > 2
       ) {
         return true;
       }
@@ -106,12 +126,12 @@ function shouldIgnoreTouchTarget(target: EventTarget | null, scrollEl: HTMLEleme
 }
 
 /**
- * PullToRefresh — mobile touch pull-down refresher for locked app-shell layouts.
+ * PullToRefresh — universal mobile touch pull-down refresher across both
+ * Partner and Super Admin portals (including form screens without clobbering
+ * guarded unsaved edits).
  *
  * Uses passive listeners + an isolated floating <DmhEmblemLoader /> badge under
- * the header so `<main>` is never CSS-transformed (preserving fixed modals,
- * sticky headers, horizontal tables, and bottom tab bars). Refreshes active
- * React Query data + RSC state rather than hard-reloading the browser document.
+ * the measured active header so scrollers are never CSS-transformed.
  */
 export function PullToRefresh() {
   const pathname = usePathname();
@@ -120,9 +140,11 @@ export function PullToRefresh() {
 
   const [pullY, setPullY] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [baseTop, setBaseTop] = useState(72);
 
   const refreshingRef = useRef(false);
   const pullYRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
   const gestureRef = useRef<{
     active: boolean;
     locked: "pull" | null;
@@ -136,8 +158,6 @@ export function PullToRefresh() {
     startY: 0,
     scrollEl: null,
   });
-
-  const disabled = isRouteDisabled(pathname);
 
   const triggerRefresh = useCallback(async () => {
     if (refreshingRef.current) return;
@@ -164,17 +184,15 @@ export function PullToRefresh() {
   }, [queryClient, router]);
 
   useEffect(() => {
-    if (disabled) {
-      gestureRef.current.active = false;
-      gestureRef.current.locked = null;
-      if (!refreshingRef.current) {
-        setPullY(0);
-        pullYRef.current = 0;
+    const cancelRaf = () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
       }
-      return;
-    }
+    };
 
     const disarm = () => {
+      cancelRaf();
       gestureRef.current.active = false;
       gestureRef.current.locked = null;
       gestureRef.current.scrollEl = null;
@@ -188,10 +206,11 @@ export function PullToRefresh() {
       if (refreshingRef.current || e.touches.length !== 1) return;
       if (isBlockingOverlayOpen()) return;
       const scrollEl = findActiveScrollEl();
-      if (!scrollEl || scrollEl.scrollTop > 1) return;
+      if (!scrollEl || scrollEl.scrollTop > 3) return;
       if (shouldIgnoreTouchTarget(e.target, scrollEl)) return;
 
       const t = e.touches[0];
+      setBaseTop(measureHeaderBottom(scrollEl));
       gestureRef.current = {
         active: true,
         locked: null,
@@ -204,7 +223,7 @@ export function PullToRefresh() {
     const onTouchMove = (e: TouchEvent) => {
       const g = gestureRef.current;
       if (!g.active || refreshingRef.current) return;
-      if (e.touches.length !== 1 || !g.scrollEl || g.scrollEl.scrollTop > 2) {
+      if (e.touches.length !== 1 || !g.scrollEl || g.scrollEl.scrollTop > 4) {
         disarm();
         return;
       }
@@ -228,10 +247,16 @@ export function PullToRefresh() {
         Math.max(0, (dy - PULL_SLOP_PX) * 0.48),
       );
       pullYRef.current = damped;
-      setPullY(damped);
+      if (rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          setPullY(pullYRef.current);
+        });
+      }
     };
 
     const onTouchEnd = () => {
+      cancelRaf();
       const g = gestureRef.current;
       const wasPulling = g.active && g.locked === "pull";
       const finalPull = pullYRef.current;
@@ -259,7 +284,7 @@ export function PullToRefresh() {
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("touchcancel", onTouchEnd);
     };
-  }, [disabled, pathname, triggerRefresh]);
+  }, [pathname, triggerRefresh]);
 
   const visible = refreshing || pullY > 6;
   if (!visible) return null;
@@ -275,7 +300,7 @@ export function PullToRefresh() {
       aria-label={refreshing ? "Refreshing" : undefined}
       className="pointer-events-none fixed left-1/2 z-[9997] -translate-x-1/2 lg:hidden"
       style={{
-        top: `calc(5.25rem + env(safe-area-inset-top, 0px) + ${Math.round(pullY * 0.55)}px)`,
+        top: `${baseTop + Math.round(pullY * 0.55)}px`,
         opacity,
         transition: refreshing || pullY === 0 ? "top 180ms ease, opacity 180ms ease" : "none",
       }}

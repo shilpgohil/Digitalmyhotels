@@ -1611,7 +1611,10 @@
     "searching": "Searching…"
   },
   "tour": {
-    "helpButton": "Take a tour",
+    "helpButton": "Help & Tour",
+    "helpMenuTitle": "Help & Learning",
+    "takeTour": "Take a Guided Tour",
+    "guideDemo": "Guide & Demo",
     "next": "Next →",
     "back": "← Back",
     "finish": "Finish",

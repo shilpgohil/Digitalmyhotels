@@ -1,11 +1,22 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { Building2, Check, ChevronsUpDown, CircleHelp, LogOut, Menu, Zap } from "lucide-react";
+import {
+  BookOpen,
+  Building2,
+  Check,
+  ChevronsUpDown,
+  CircleHelp,
+  Compass,
+  ExternalLink,
+  LogOut,
+  Menu,
+  Zap,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -116,6 +127,7 @@ function MobileNavDrawer() {
     <>
       <button
         type="button"
+        data-tour="mobile-menu"
         onClick={() => setOpen(true)}
         className="flex size-9 shrink-0 items-center justify-center rounded-md border text-muted-foreground hover:text-foreground lg:hidden"
         aria-label={t("openMenu")}
@@ -176,36 +188,7 @@ export function PartnerHeader({
   const tt = useTranslations("tour");
   const { user, memberships, activeHotelId, logout } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
-  const headerRef = useRef<HTMLElement>(null);
-  const [titleCollapsed, setTitleCollapsed] = useState(false);
-
-  // Auto-collapse mobile Row 2 title strip while scrolling long content,
-  // with overflow headroom (>110px) and hysteresis (>44 collapse / <=4 expand)
-  // so barely-scrollable pages never flicker or bounce.
-  useEffect(() => {
-    setTitleCollapsed(false);
-    const parent = headerRef.current?.parentElement;
-    const scrollEl =
-      (parent?.querySelector("main") as HTMLElement | null) ??
-      (document.querySelector("#main-content main") as HTMLElement | null);
-    if (!scrollEl) return;
-
-    const onScroll = () => {
-      const overflow = scrollEl.scrollHeight - scrollEl.clientHeight;
-      const y = scrollEl.scrollTop;
-      setTitleCollapsed((prev) => {
-        if (y <= 4) return false;
-        if (!prev && overflow > 110 && y > 44) return true;
-        return prev;
-      });
-    };
-
-    scrollEl.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      scrollEl.removeEventListener("scroll", onScroll);
-    };
-  }, [pathname]);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const activeMem = memberships.find((m) => m.hotel_id === activeHotelId);
   const roleKey = activeMem?.role_code
@@ -214,9 +197,28 @@ export function PartnerHeader({
   const roleName =
     roleKey && ts.has(roleKey) ? ts(roleKey) : activeMem?.role_name;
 
-  // Use startTourInPlace — the user is already on a partner page,
-  // so the tour runs contextually without navigating away.
-  const { startTourInPlace } = useProductTour();
+  const { startTour } = useProductTour();
+
+  // Global "?" keyboard shortcut opens the Help & Demo menu outside text inputs.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setHelpOpen((prev) => !prev);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -224,14 +226,15 @@ export function PartnerHeader({
   };
 
   return (
-    <header
-      ref={headerRef}
-      className="relative shrink-0 w-full z-20 bg-background/95 glass-nav shadow-[0_1px_3px_rgba(16,24,40,0.04)]"
-    >
-      {/* ── Row 1: Utility bar on mobile (<sm), full single-row header on sm+ ── */}
-      <div className="flex items-center justify-between gap-2 sm:gap-4 md:grid md:grid-cols-[1fr_minmax(0,26rem)_1fr] px-3 sm:px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] sm:pt-2.5 pb-1.5 sm:pb-2.5 lg:px-6">
+    <>
+      <header
+        data-slot="partner-header"
+        className="sticky top-0 shrink-0 w-full z-20 bg-background/95 glass-nav shadow-[0_1px_3px_rgba(16,24,40,0.04)]"
+      >
+        {/* ── Row 1: Sticky utility bar on mobile (<sm), full single-row header on sm+ ── */}
+        <div className="flex items-center justify-between gap-2 sm:gap-4 md:grid md:grid-cols-[1fr_minmax(0,26rem)_1fr] px-3 sm:px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] sm:pt-2.5 pb-1.5 sm:pb-2.5 lg:px-6">
         {/* ── 1. Left Section: Drawer + Title & Subtitle (sm+ single row) ── */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 sm:flex-1 md:flex-initial">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 sm:flex-1 md:flex-initial">
           <MobileNavDrawer />
           <div className="hidden sm:block min-w-0 flex-1 pr-1">
             {subtitle && (
@@ -253,22 +256,49 @@ export function PartnerHeader({
         </div>
 
         {/* ── 3. Right Section: Action Slot + Mobile Search Trigger + Utilities + User Menu ── */}
-        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3 ml-auto md:ml-0">
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2.5 ml-auto md:ml-0">
           {action && <div className="hidden sm:block shrink-0">{action}</div>}
           <div className="md:hidden">
             <GlobalSearch variant="mobile" />
           </div>
           <HotelSwitcher className="hidden lg:flex" />
           <AssistantHeaderTrigger />
-          <button
-            type="button"
-            onClick={startTourInPlace}
-            className="hidden sm:flex size-9 items-center justify-center rounded-full border text-muted-foreground hover:text-foreground"
-            aria-label={tt("helpButton")}
-            title={tt("helpButton")}
-          >
-            <CircleHelp className="size-4" aria-hidden />
-          </button>
+          <DropdownMenu open={helpOpen} onOpenChange={setHelpOpen}>
+            <DropdownMenuTrigger
+              className="flex size-8 sm:size-9 items-center justify-center rounded-full border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              aria-label={tt("helpButton")}
+              title={tt("helpButton")}
+            >
+              <CircleHelp className="size-4" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>{tt("helpMenuTitle")}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  setHelpOpen(false);
+                  startTour();
+                }}
+              >
+                <Compass className="size-4 text-gold-600" aria-hidden />
+                <span>{tt("takeTour")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <a
+                    href="https://digitalmyhotels.com/guide-demo/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setHelpOpen(false)}
+                  />
+                }
+              >
+                <BookOpen className="size-4 text-gold-600" aria-hidden />
+                <span className="flex-1">{tt("guideDemo")}</span>
+                <ExternalLink className="size-3.5 opacity-60" aria-hidden />
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <span data-tour="bell">
             <NotificationsBell />
           </span>
@@ -303,33 +333,27 @@ export function PartnerHeader({
           </DropdownMenu>
         </div>
       </div>
+      </header>
 
-      {/* ── Row 2 (mobile <sm only): Full-width page heading that tucks on scroll ── */}
+      {/* ── Row 2 (mobile <sm only): In-flow page heading that scrolls natively with content ── */}
       <div
-        className={cn(
-          "sm:hidden grid transition-[grid-template-rows,opacity] duration-200 ease-out",
-          titleCollapsed
-            ? "grid-rows-[0fr] opacity-0 pointer-events-none"
-            : "grid-rows-[1fr] opacity-100 border-t border-border/50",
-        )}
-        aria-hidden={titleCollapsed}
+        data-slot="partner-mobile-title"
+        className="sm:hidden shrink-0 border-b border-border/60 bg-background px-3 py-1.5"
       >
-        <div className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-            <div className="min-w-0 flex-1">
-              {subtitle && (
-                <p className="text-[10px] font-semibold tracking-widest text-gold-600 uppercase truncate leading-tight">
-                  {subtitle}
-                </p>
-              )}
-              <h1 className="font-display text-sm font-semibold text-foreground leading-snug line-clamp-2">
-                {title}
-              </h1>
-            </div>
-            {action && <div className="shrink-0">{action}</div>}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {subtitle && (
+              <p className="text-[10px] font-semibold tracking-widest text-gold-600 uppercase truncate leading-tight">
+                {subtitle}
+              </p>
+            )}
+            <h1 className="font-display text-sm font-semibold text-foreground leading-snug line-clamp-2">
+              {title}
+            </h1>
           </div>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
       </div>
-    </header>
+    </>
   );
 }

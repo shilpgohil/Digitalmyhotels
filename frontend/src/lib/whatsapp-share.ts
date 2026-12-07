@@ -12,6 +12,8 @@
  *    - Guest Registration Cards & Stay Slips (in /current-guests)
  */
 
+import { fmtInvoiceINR } from "@/lib/formatting";
+
 export function normalizeWhatsAppPhone(rawPhone: string | null | undefined): string | null {
   if (!rawPhone) return null;
   const digits = rawPhone.replace(/\D/g, "");
@@ -165,21 +167,21 @@ export function buildInvoiceWhatsAppMessage(p: InvoiceShareParams): string {
 
   lines.push(``, `*BILLING & PAYMENT SUMMARY*`);
   if (p.roomCharges !== undefined && p.roomCharges !== null) {
-    lines.push(`• Room Tariff: ₹${p.roomCharges}`);
+    lines.push(`• Room Tariff: ${fmtInvoiceINR(p.roomCharges)}`);
   }
   if (p.servicesCharges && Number(p.servicesCharges) > 0) {
-    lines.push(`• Add-ons & Services: ₹${p.servicesCharges}`);
+    lines.push(`• Add-ons & Services: ${fmtInvoiceINR(p.servicesCharges)}`);
   }
   if (p.gstTotal && Number(p.gstTotal) > 0) {
-    lines.push(`• GST / Taxes: ₹${p.gstTotal}`);
+    lines.push(`• GST / Taxes: ${fmtInvoiceINR(p.gstTotal)}`);
   }
-  lines.push(`• *Total Amount:* ₹${p.totalAmount}`);
-  lines.push(`• *Amount Paid:* ₹${p.paidAmount}${paymentMethodStr}`);
+  lines.push(`• *Total Amount:* ${fmtInvoiceINR(p.totalAmount)}`);
+  lines.push(`• *Amount Paid:* ${fmtInvoiceINR(p.paidAmount)}${paymentMethodStr}`);
 
   if (isPaid) {
     lines.push(`• Payment Status: *Paid in Full ✓*`);
   } else {
-    lines.push(`• *Balance Due:* ₹${p.dueAmount}`);
+    lines.push(`• *Balance Due:* ${fmtInvoiceINR(p.dueAmount)}`);
   }
 
   if (p.pdfUrl) {
@@ -262,9 +264,9 @@ export function buildAdvanceBookingWhatsAppMessage(p: AdvanceBookingShareParams)
   lines.push(
     ``,
     `*TARIFF & ADVANCE RECEIPT*`,
-    `• Total Estimated Tariff: ₹${p.totalEstimatedTariff}`,
-    `• *Advance Received:* ₹${p.advancePaid}${payMethod} ✓`,
-    `• *Balance Due at Check-In:* ₹${p.balanceDue}`,
+    `• Total Estimated Tariff: ${fmtInvoiceINR(p.totalEstimatedTariff)}`,
+    `• *Advance Received:* ${fmtInvoiceINR(p.advancePaid)}${payMethod} ✓`,
+    `• *Balance Due at Check-In:* ${fmtInvoiceINR(p.balanceDue)}`,
     ``,
     `*IMPORTANT CHECK-IN GUIDELINES*`,
     `• Valid Government Photo ID (Aadhaar / Passport / DL / Voter ID) is required for all adult guests at check-in.`,
@@ -344,12 +346,12 @@ export function buildStaySlipWhatsAppMessage(p: StaySlipShareParams): string {
   ];
 
   if (p.totalAmount !== undefined && p.totalAmount !== null) {
-    lines.push(`• Room Charges (Estimated): ₹${p.totalAmount}`);
+    lines.push(`• Room Charges (Estimated): ${fmtInvoiceINR(p.totalAmount)}`);
   }
   if (p.paidAmount !== undefined && p.paidAmount !== null && Number(p.paidAmount) > 0) {
-    lines.push(`• *Advance / Paid:* ₹${p.paidAmount} ✓`);
+    lines.push(`• *Advance / Paid:* ${fmtInvoiceINR(p.paidAmount)} ✓`);
   }
-  lines.push(`• *Current Balance Due:* ₹${p.dueAmount}`);
+  lines.push(`• *Current Balance Due:* ${fmtInvoiceINR(p.dueAmount)}`);
   if (p.paymentStatus) {
     lines.push(`• Folio Status: *${p.paymentStatus.toUpperCase()}*`);
   }

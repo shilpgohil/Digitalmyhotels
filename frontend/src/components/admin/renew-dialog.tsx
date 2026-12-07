@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateSuperAdminHotels } from "@/lib/query-invalidation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,14 +41,10 @@ export function RenewDialog({ hotel }: { readonly hotel: HotelAdminOut }) {
     onSuccess: () => {
       toast.success(t("subscriptionAssigned"));
       setOpen(false);
-      // The admin screens use distinct query-key roots — invalidate them all
-      // so renewing from any page refreshes the dashboard, hotels list and
-      // the expired list together.
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-list"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-expired"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-hotels-registrations"] });
-      queryClient.invalidateQueries({ queryKey: ["platform-dashboard"] });
+      setPlanId("");
+      invalidateSuperAdminHotels(queryClient, hotel.id);
+      queryClient.invalidateQueries({ queryKey: ["admin-billing-history"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-renewal-requests"] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),
   });
@@ -57,7 +54,13 @@ export function RenewDialog({ hotel }: { readonly hotel: HotelAdminOut }) {
       <Button size="sm" onClick={() => setOpen(true)} className="h-8 leading-normal bg-gold-600 text-white hover:bg-gold-700">
         {t("renew")}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setPlanId("");
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>

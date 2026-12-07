@@ -60,3 +60,54 @@ export function invalidateMoney(qc: QueryClient): void {
     void qc.invalidateQueries({ queryKey: [root] });
   }
 }
+
+/** Query families that mirror hotel profile, GST, settings, rooms, or QR state. */
+const HOTEL_SETTINGS_ROOTS = [
+  "hotel",
+  "hotel-profile",
+  "hotel-settings",
+  "hotel-gst",
+  "gst-settings",
+  "payment-config",
+  "hotel-payment-config",
+  "hotel-qr-png",
+  "hotel-qr-info",
+  "hotel-switcher-name",
+  "hotel-gallery",
+  "rooms",
+  "room-types",
+  "hotel-services",
+] as const;
+
+export function invalidateHotelSettings(qc: QueryClient, hotelId?: string | null): void {
+  for (const root of HOTEL_SETTINGS_ROOTS) {
+    void qc.invalidateQueries({
+      queryKey: hotelId ? [root, hotelId] : [root],
+    });
+  }
+  // Prefix-invalidate QR png / switcher in case cache shape differs
+  void qc.invalidateQueries({ queryKey: ["hotel-qr-png"] });
+  void qc.invalidateQueries({ queryKey: ["hotel-qr-info"] });
+  void qc.invalidateQueries({ queryKey: ["hotel-payment-config"] });
+}
+
+/** Query families across the Super Admin portal mirroring hotel/subscription state. */
+const SUPER_ADMIN_HOTEL_ROOTS = [
+  "admin-hotels",
+  "admin-hotels-list",
+  "admin-hotels-expired",
+  "admin-hotels-registrations",
+  "admin-hotels-simple",
+  "admin-hotel-detail",
+  "platform-dashboard",
+  "subscription-me",
+] as const;
+
+export function invalidateSuperAdminHotels(qc: QueryClient, hotelId?: string | null): void {
+  for (const root of SUPER_ADMIN_HOTEL_ROOTS) {
+    void qc.invalidateQueries({ queryKey: [root] });
+  }
+  if (hotelId) {
+    void qc.invalidateQueries({ queryKey: ["admin-hotel-detail", hotelId] });
+  }
+}

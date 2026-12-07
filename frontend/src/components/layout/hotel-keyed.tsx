@@ -22,7 +22,11 @@ import { useAuth } from "@/lib/auth/auth-context";
 export function HotelKeyed({ children }: { readonly children: React.ReactNode }) {
   const { activeHotelId } = useAuth();
   return (
-    <div key={activeHotelId ?? "none"} className="flex-1 min-h-0 h-full overflow-hidden flex flex-col">
+    <div
+      key={activeHotelId ?? "none"}
+      data-slot="partner-shell"
+      className="flex-1 min-h-0 h-full max-sm:overflow-y-auto max-sm:overflow-x-hidden sm:overflow-hidden flex flex-col"
+    >
       {children}
     </div>
   );

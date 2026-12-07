@@ -50,13 +50,14 @@ export function ExtendDialog({ hotel }: { readonly hotel: HotelAdminOut }) {
       );
       setOpen(false);
       setDays("");
-      // Same invalidation set as RenewDialog — refresh every admin view.
+      // Refresh every admin + hotel subscription view
       queryClient.invalidateQueries({ queryKey: ["admin-hotels"] });
       queryClient.invalidateQueries({ queryKey: ["admin-hotels-list"] });
       queryClient.invalidateQueries({ queryKey: ["admin-hotels-expired"] });
       queryClient.invalidateQueries({ queryKey: ["admin-hotels-registrations"] });
       queryClient.invalidateQueries({ queryKey: ["platform-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["admin-hotel-detail"] });
+      queryClient.invalidateQueries({ queryKey: ["subscription-me"] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : tc("error")),
   });

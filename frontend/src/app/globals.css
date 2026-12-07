@@ -182,9 +182,11 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Kinetic momentum scrolling & scroll chaining containment for vertical viewports */
-  main,
-  .overflow-y-auto,
+  /* Kinetic momentum scrolling & overscroll containment strictly on outer
+     viewport scrollers + dialogs/sheets (avoiding nested scroll traps on Android) */
+  [data-slot="partner-shell"],
+  [data-slot="partner-shell"] > main,
+  #main-content.overflow-y-auto,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"] {
     min-height: 0;
@@ -192,15 +194,32 @@
     overscroll-behavior-y: contain;
   }
 
-  /* Horizontal table & chip wrappers: lock horizontal overscroll only while
-     chaining vertical swipes smoothly upward to <main> on Android Blink */
+  .overflow-y-auto {
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Mobile (<640px): single-scroller flow inside PartnerShell so Row 2 title
+     scrolls natively without resizing <main> mid-fling */
+  @media (max-width: 639px) {
+    [data-slot="partner-shell"] > main {
+      flex: none !important;
+      width: 100%;
+      min-width: 0;
+      overflow: visible !important;
+      overscroll-behavior-y: auto !important;
+    }
+  }
+
+  /* Horizontal table & chip wrappers: lock out vertical scrollport creation
+     so Android Blink chains vertical swipes cleanly upward to the page scroller */
   .overflow-x-auto,
   .table-scroll,
   [data-slot="table-container"] {
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
     overscroll-behavior-y: auto;
-    touch-action: pan-x pan-y;
   }
 
   /* ── Minimalist scrollbars — everywhere ─────────────────────────────── */
@@ -1024,4 +1043,11 @@ html[lang="hi"] textarea::placeholder {
     background: #ffffff !important;
   }
 }
+
+/* ── Product tour popover responsive constraints ────────────────────────── */
+.driver-popover {
+  max-width: min(320px, calc(100vw - 24px)) !important;
+  border-radius: 0.75rem !important;
+}
+
 

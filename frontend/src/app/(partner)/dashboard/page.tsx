@@ -230,22 +230,24 @@ function RoomStatusCards() {
     bucket === null ? (rooms.data?.items.length ?? 0) : (counts[bucket] ?? 0);
 
   return (
-    <StatCardGrid cols={6}>
-      {ROOM_CARDS.map((card) => {
-        const label = card.labelNs === "rooms" ? tr(card.labelKey) : t(card.labelKey);
-        return (
-          <StatCard
-            key={card.key}
-            label={label}
-            value={rooms.isLoading ? "—" : String(value(card.bucket))}
-            icon={card.icon as React.ComponentType<{ className?: string }>}
-            tone={card.tone}
-            isLoading={rooms.isLoading}
-            href={`/rooms?filter=${card.filter}`}
-          />
-        );
-      })}
-    </StatCardGrid>
+    <div data-tour="status-cards">
+      <StatCardGrid cols={6}>
+        {ROOM_CARDS.map((card) => {
+          const label = card.labelNs === "rooms" ? tr(card.labelKey) : t(card.labelKey);
+          return (
+            <StatCard
+              key={card.key}
+              label={label}
+              value={rooms.isLoading ? "—" : String(value(card.bucket))}
+              icon={card.icon as React.ComponentType<{ className?: string }>}
+              tone={card.tone}
+              isLoading={rooms.isLoading}
+              href={`/rooms?filter=${card.filter}`}
+            />
+          );
+        })}
+      </StatCardGrid>
+    </div>
   );
 }
 
@@ -596,6 +598,7 @@ export default function DashboardPage() {
 
         {/* ── 3. In-House guests table (elevated to row 2 for immediate front-desk visibility) ── */}
         {can(PERMISSIONS.guestsView) && (
+          <div data-tour="inhouse">
           <SectionCard
             title={t("inHouseGuests")}
             icon={Building2}
@@ -659,6 +662,7 @@ export default function DashboardPage() {
               </Table>
             )}
           </SectionCard>
+          </div>
         )}
 
         {/* ── 4. Mid row: Arriving Today · Week pattern ───────────────────── */}

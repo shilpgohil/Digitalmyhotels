@@ -15,7 +15,7 @@
  *  2. POST /api/v1/payments  — if advance amount > 0 (purpose: "advance")
  */
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -49,7 +49,7 @@ import { AdvanceBookingVoucherModal } from "@/components/stay/advance-booking-vo
 import { RoomAvailabilityPicker } from "@/components/rooms/room-availability-picker";
 import { UpiQrBlock } from "@/components/checkin/upi-qr-block";
 import { useApi } from "@/lib/api/use-api";
-import { invalidateRoomState } from "@/lib/query-invalidation";
+import { invalidateMoney, invalidateRoomState } from "@/lib/query-invalidation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { ApiError, API_BASE, apiUpload } from "@/lib/api/client";
 import { getAccessToken } from "@/lib/auth/session";
@@ -388,6 +388,21 @@ function AdvanceBookingContent() {
     staleTime: 60_000,
   });
 
+  const qrBlobUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = qrBlobUrlRef.current;
+    qrBlobUrlRef.current = qrImageQuery.data ?? null;
+    if (prev && prev !== qrImageQuery.data) {
+      URL.revokeObjectURL(prev);
+    }
+  }, [qrImageQuery.data]);
+  useEffect(
+    () => () => {
+      if (qrBlobUrlRef.current) URL.revokeObjectURL(qrBlobUrlRef.current);
+    },
+    [],
+  );
+
   const [error, setError] = useState<string | null>(null);
 
   // Hotel settings for default check-in/out time display
@@ -548,9 +563,12 @@ function AdvanceBookingContent() {
     },
     onSuccess: (booking) => {
       setError(null);
-      // Cross-page room-state invalidation (plan Part 6): a new advance
-      // booking reserves rooms — the check-in picker must see it.
+      // Cross-page room-state + money invalidation so bookings, payments & guests stay fresh.
       invalidateRoomState(queryClient);
+      if ((parseFloat(advanceAmount) || 0) > 0 && paymentCollected) {
+        invalidateMoney(queryClient);
+      }
+      queryClient.invalidateQueries({ queryKey: ["guests", activeHotelId] });
       toast.success(`Advance Booking Created — ${booking.booking_number}`);
       setCreatedBooking(booking);
       setVoucherOpen(true);
