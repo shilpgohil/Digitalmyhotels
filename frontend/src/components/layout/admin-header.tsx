@@ -114,7 +114,7 @@ export function AdminHeader() {
   return (
     <header className="relative shrink-0 w-full z-20 flex min-h-14 items-center justify-between gap-2 bg-background/95 glass-nav px-3 pt-[max(0.625rem,env(safe-area-inset-top,0px))] sm:pt-0 pb-2 sm:pb-0 shadow-[0_1px_3px_rgba(16,24,40,0.04)] lg:px-6 sm:gap-4">
       <AdminMobileNav />
-      <form onSubmit={handleSearch} className="flex-1 flex justify-center">
+      <form onSubmit={handleSearch} className="flex-1 min-w-0 flex justify-center">
         <div className="relative w-full max-w-md">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input
@@ -128,10 +128,10 @@ export function AdminHeader() {
       </form>
 
       {/* Right side */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <DropdownMenu open={helpOpen} onOpenChange={setHelpOpen}>
           <DropdownMenuTrigger
-            className="flex size-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             aria-label="Help & Guide"
             title="Help & Guide (?)"
           >

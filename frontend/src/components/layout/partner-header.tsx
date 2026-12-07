@@ -265,7 +265,7 @@ export function PartnerHeader({
           <AssistantHeaderTrigger />
           <DropdownMenu open={helpOpen} onOpenChange={setHelpOpen}>
             <DropdownMenuTrigger
-              className="flex size-8 sm:size-9 items-center justify-center rounded-full border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="flex size-8 sm:size-9 shrink-0 items-center justify-center rounded-full border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               aria-label={tt("helpButton")}
               title={tt("helpButton")}
             >
