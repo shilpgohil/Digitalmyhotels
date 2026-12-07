@@ -246,7 +246,7 @@ export function AssistantHeaderTrigger() {
           role="status"
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="pg-msg-rise fixed inset-x-3 top-14 z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[320px]"
+          className="pg-msg-rise fixed inset-x-3 top-[calc(5.25rem+env(safe-area-inset-top,0px))] z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[320px]"
         >
           <div className="pg-liquid-glass relative rounded-2xl border border-[#D6AD5C]/40 p-3 shadow-[0_14px_34px_rgba(15,23,42,0.14),0_2px_10px_rgba(184,134,40,0.14)]">
             <div className="flex items-start gap-2.5">

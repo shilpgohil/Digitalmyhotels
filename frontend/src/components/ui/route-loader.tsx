@@ -88,7 +88,7 @@ export function RouteLoader() {
        conflicts with the horizontal centering translate transform. */
     <div
       aria-hidden
-      className="pointer-events-none fixed z-[9998] top-[calc(3.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-6"
+      className="pointer-events-none fixed z-[9998] top-[calc(5.25rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 sm:top-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-6"
     >
       <div
         className="relative"

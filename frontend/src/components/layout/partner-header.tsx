@@ -1,8 +1,8 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Building2, Check, ChevronsUpDown, CircleHelp, LogOut, Menu, Zap } from "lucide-react";
@@ -176,6 +176,36 @@ export function PartnerHeader({
   const tt = useTranslations("tour");
   const { user, memberships, activeHotelId, logout } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const headerRef = useRef<HTMLElement>(null);
+  const [titleCollapsed, setTitleCollapsed] = useState(false);
+
+  // Auto-collapse mobile Row 2 title strip while scrolling long content,
+  // with overflow headroom (>110px) and hysteresis (>44 collapse / <=4 expand)
+  // so barely-scrollable pages never flicker or bounce.
+  useEffect(() => {
+    setTitleCollapsed(false);
+    const parent = headerRef.current?.parentElement;
+    const scrollEl =
+      (parent?.querySelector("main") as HTMLElement | null) ??
+      (document.querySelector("#main-content main") as HTMLElement | null);
+    if (!scrollEl) return;
+
+    const onScroll = () => {
+      const overflow = scrollEl.scrollHeight - scrollEl.clientHeight;
+      const y = scrollEl.scrollTop;
+      setTitleCollapsed((prev) => {
+        if (y <= 4) return false;
+        if (!prev && overflow > 110 && y > 44) return true;
+        return prev;
+      });
+    };
+
+    scrollEl.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scrollEl.removeEventListener("scroll", onScroll);
+    };
+  }, [pathname]);
 
   const activeMem = memberships.find((m) => m.hotel_id === activeHotelId);
   const roleKey = activeMem?.role_code
@@ -194,78 +224,111 @@ export function PartnerHeader({
   };
 
   return (
-    <header className="relative shrink-0 w-full z-20 flex items-center justify-between gap-2 sm:gap-4 md:grid md:grid-cols-[1fr_minmax(0,26rem)_1fr] bg-background/95 glass-nav px-3 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top,0px))] sm:pt-2.5 pb-2.5 shadow-[0_1px_3px_rgba(16,24,40,0.04)] lg:px-6">
-      {/* ── 1. Left Section: Drawer + Title & Subtitle ── */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 md:flex-initial">
-        <MobileNavDrawer />
-        <div className="min-w-0 flex-1 pr-1">
-          {subtitle && (
-            <p className="text-micro font-semibold tracking-widest text-gold-600 uppercase truncate leading-tight">
-              {subtitle}
-            </p>
-          )}
-          <h1 className="truncate font-display text-base sm:text-lg lg:text-xl font-semibold text-foreground leading-tight">
-            {title}
-          </h1>
+    <header
+      ref={headerRef}
+      className="relative shrink-0 w-full z-20 bg-background/95 glass-nav shadow-[0_1px_3px_rgba(16,24,40,0.04)]"
+    >
+      {/* ── Row 1: Utility bar on mobile (<sm), full single-row header on sm+ ── */}
+      <div className="flex items-center justify-between gap-2 sm:gap-4 md:grid md:grid-cols-[1fr_minmax(0,26rem)_1fr] px-3 sm:px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] sm:pt-2.5 pb-1.5 sm:pb-2.5 lg:px-6">
+        {/* ── 1. Left Section: Drawer + Title & Subtitle (sm+ single row) ── */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 sm:flex-1 md:flex-initial">
+          <MobileNavDrawer />
+          <div className="hidden sm:block min-w-0 flex-1 pr-1">
+            {subtitle && (
+              <p className="text-micro font-semibold tracking-widest text-gold-600 uppercase truncate leading-tight">
+                {subtitle}
+              </p>
+            )}
+            <h1 className="truncate font-display text-lg lg:text-xl font-semibold text-foreground leading-tight">
+              {title}
+            </h1>
+          </div>
         </div>
-      </div>
 
-      {/* ── 2. Center Section: Desktop / Web Search Bar (Truly Centered) ── */}
-      <div className="hidden md:flex w-full items-center justify-center">
-        <div className="w-full max-w-md">
-          <GlobalSearch variant="desktop" />
+        {/* ── 2. Center Section: Desktop / Web Search Bar (Truly Centered) ── */}
+        <div className="hidden md:flex w-full items-center justify-center">
+          <div className="w-full max-w-md">
+            <GlobalSearch variant="desktop" />
+          </div>
         </div>
-      </div>
 
-      {/* ── 3. Right Section: Action Slot + Mobile Search Trigger + Utilities + User Menu ── */}
-      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3 ml-auto md:ml-0">
-        {action && <div className="hidden sm:block shrink-0">{action}</div>}
-        <div className="md:hidden">
-          <GlobalSearch variant="mobile" />
-        </div>
-        <HotelSwitcher className="hidden lg:flex" />
-        <AssistantHeaderTrigger />
-        <button
-          type="button"
-          onClick={startTourInPlace}
-          className="hidden sm:flex size-9 items-center justify-center rounded-full border text-muted-foreground hover:text-foreground"
-          aria-label={tt("helpButton")}
-          title={tt("helpButton")}
-        >
-          <CircleHelp className="size-4" aria-hidden />
-        </button>
-        <span data-tour="bell">
-          <NotificationsBell />
-        </span>
-        <span data-tour="locale">
-          <LocaleSwitcher />
-        </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
-            aria-label="User menu"
+        {/* ── 3. Right Section: Action Slot + Mobile Search Trigger + Utilities + User Menu ── */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3 ml-auto md:ml-0">
+          {action && <div className="hidden sm:block shrink-0">{action}</div>}
+          <div className="md:hidden">
+            <GlobalSearch variant="mobile" />
+          </div>
+          <HotelSwitcher className="hidden lg:flex" />
+          <AssistantHeaderTrigger />
+          <button
+            type="button"
+            onClick={startTourInPlace}
+            className="hidden sm:flex size-9 items-center justify-center rounded-full border text-muted-foreground hover:text-foreground"
+            aria-label={tt("helpButton")}
+            title={tt("helpButton")}
           >
-            {initials(user?.full_name)}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="truncate">
-              <span className="block text-sm font-semibold">{user?.full_name}</span>
-              {roleName && (
-                <span className="block truncate text-xs font-medium text-gold-600 dark:text-gold-400">
-                  {roleName}
+            <CircleHelp className="size-4" aria-hidden />
+          </button>
+          <span data-tour="bell">
+            <NotificationsBell />
+          </span>
+          <span data-tour="locale">
+            <LocaleSwitcher />
+          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+              aria-label="User menu"
+            >
+              {initials(user?.full_name)}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="truncate">
+                <span className="block text-sm font-semibold">{user?.full_name}</span>
+                {roleName && (
+                  <span className="block truncate text-xs font-medium text-gold-600 dark:text-gold-400">
+                    {roleName}
+                  </span>
+                )}
+                <span className="block truncate text-xs font-normal text-muted-foreground">
+                  {user?.email && !user.email.endsWith("@noemail.example") ? user.email : "—"}
                 </span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleLogout} variant="destructive">
+                <LogOut className="size-4" aria-hidden />
+                {ta("signOut")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {/* ── Row 2 (mobile <sm only): Full-width page heading that tucks on scroll ── */}
+      <div
+        className={cn(
+          "sm:hidden grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+          titleCollapsed
+            ? "grid-rows-[0fr] opacity-0 pointer-events-none"
+            : "grid-rows-[1fr] opacity-100 border-t border-border/50",
+        )}
+        aria-hidden={titleCollapsed}
+      >
+        <div className="overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+            <div className="min-w-0 flex-1">
+              {subtitle && (
+                <p className="text-[10px] font-semibold tracking-widest text-gold-600 uppercase truncate leading-tight">
+                  {subtitle}
+                </p>
               )}
-              <span className="block truncate text-xs font-normal text-muted-foreground">
-                {user?.email && !user.email.endsWith("@noemail.example") ? user.email : "—"}
-              </span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout} variant="destructive">
-              <LogOut className="size-4" aria-hidden />
-              {ta("signOut")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <h1 className="font-display text-sm font-semibold text-foreground leading-snug line-clamp-2">
+                {title}
+              </h1>
+            </div>
+            {action && <div className="shrink-0">{action}</div>}
+          </div>
+        </div>
       </div>
     </header>
   );

@@ -275,7 +275,7 @@ export function PullToRefresh() {
       aria-label={refreshing ? "Refreshing" : undefined}
       className="pointer-events-none fixed left-1/2 z-[9997] -translate-x-1/2 lg:hidden"
       style={{
-        top: `calc(3.5rem + env(safe-area-inset-top, 0px) + ${Math.round(pullY * 0.55)}px)`,
+        top: `calc(5.25rem + env(safe-area-inset-top, 0px) + ${Math.round(pullY * 0.55)}px)`,
         opacity,
         transition: refreshing || pullY === 0 ? "top 180ms ease, opacity 180ms ease" : "none",
       }}

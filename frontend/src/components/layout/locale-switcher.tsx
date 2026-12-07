@@ -26,9 +26,11 @@ export function LocaleSwitcher() {
       size="sm"
       onClick={toggle}
       disabled={pending}
+      className="h-8 px-2 text-xs sm:h-9 sm:px-3 sm:text-sm shrink-0"
       aria-label={locale === "en" ? "हिंदी में बदलें" : "Switch to English"}
     >
-      {locale === "en" ? "हिंदी" : "English"}
+      <span className="sm:hidden">{locale === "en" ? "हिं" : "EN"}</span>
+      <span className="hidden sm:inline">{locale === "en" ? "हिंदी" : "English"}</span>
     </Button>
   );
 }
