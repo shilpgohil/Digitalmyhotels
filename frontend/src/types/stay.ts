@@ -88,6 +88,8 @@ export interface BookingOut {
   primary_guest_id: string | null;
   primary_guest_name: string | null;
   primary_guest_phone: string | null;
+  primary_guest_id_proof_type?: string | null;
+  primary_guest_id_last4?: string | null;
   rooms: BookingRoomOut[];
   created_at: string;
   guest_type?: GuestType | null;
@@ -121,6 +123,7 @@ export interface BookingGuestOut {
   /** Booking-specific contact phone — does not change the guest's master record. */
   alternate_contact_phone: string | null;
   id_proof_type: string | null;
+  id_last4?: string | null;
   documents: BookingGuestDocOut[];
 }
 

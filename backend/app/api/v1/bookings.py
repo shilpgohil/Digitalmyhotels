@@ -151,6 +151,7 @@ async def list_booking_guests(
             company_name=reg.company_name,
             alternate_contact_phone=reg.alternate_contact_phone,
             id_proof_type=guest.id_proof_type,
+            id_last4=guest.id_last4,
             documents=[
                 BookingGuestDocOut(
                     id=d.id, document_type=d.document_type, side=d.side

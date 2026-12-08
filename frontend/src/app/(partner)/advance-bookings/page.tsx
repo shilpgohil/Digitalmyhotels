@@ -194,6 +194,7 @@ function AdvanceBookingsContent() {
       <main className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <FilterBar
+            className="flex-1 min-w-0"
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder={t("searchPlaceholder")}
@@ -209,7 +210,7 @@ function AdvanceBookingsContent() {
           <button
             type="button"
             onClick={() => router.push("/advance-booking")}
-            className="inline-flex h-[42px] items-center gap-1.5 rounded-md bg-gold-500 px-3.5 text-sm font-medium text-navy-900 hover:bg-gold-400"
+            className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-md bg-gold-500 px-3.5 text-sm font-medium text-navy-900 hover:bg-gold-400"
           >
             <Plus className="size-4" aria-hidden />
             {t("newBooking")}

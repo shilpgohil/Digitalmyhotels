@@ -1172,6 +1172,8 @@ async def to_out_many(db: AsyncSession, bookings: list[Booking]) -> list[Booking
                 **data,
                 primary_guest_name=guest.full_name if guest else None,
                 primary_guest_phone=guest.normalized_phone if guest else None,
+                primary_guest_id_proof_type=guest.id_proof_type if guest else None,
+                primary_guest_id_last4=guest.id_last4 if guest else None,
                 rooms=rooms_out,
             )
         )

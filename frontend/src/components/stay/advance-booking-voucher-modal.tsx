@@ -50,6 +50,7 @@ import {
   sharePdfFileViaNative,
 } from "@/lib/whatsapp-share";
 import { WhatsAppPhoneDialog } from "@/components/stay/whatsapp-phone-dialog";
+import { GuestIdNumberDisplay } from "@/components/checkin/reveal-id-button";
 import type { BookingOut } from "@/types/stay";
 import type { HotelOut } from "@/types/hotel";
 
@@ -444,6 +445,21 @@ export function AdvanceBookingVoucherModal({
               <p className="text-muted-foreground text-[11px] sm:text-xs">
                 Occupancy: <span className="font-medium text-foreground">{booking.adults} Adults{booking.children ? `, ${booking.children} Children` : ""}</span>
               </p>
+              {booking.guest_type && (
+                <p className="text-muted-foreground text-[11px] sm:text-xs">
+                  Guest Type: <span className="font-medium text-foreground capitalize">{booking.guest_type}</span>
+                </p>
+              )}
+              {booking.primary_guest_id && (booking.primary_guest_id_proof_type || booking.primary_guest_id_last4) && (
+                <div className="text-muted-foreground text-[11px] sm:text-xs flex flex-wrap items-center gap-1.5">
+                  <span>{booking.primary_guest_id_proof_type || "ID Number"}:</span>
+                  <GuestIdNumberDisplay
+                    guestId={booking.primary_guest_id}
+                    idLast4={booking.primary_guest_id_last4}
+                    idProofType={booking.primary_guest_id_proof_type}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5 sm:space-y-2 pt-2.5 sm:pt-0 border-t sm:border-0 border-slate-200/70 min-w-0 print:border-0">

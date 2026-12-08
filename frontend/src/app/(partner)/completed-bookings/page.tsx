@@ -35,8 +35,9 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { getAccessToken } from "@/lib/auth/session";
 import { ChevronDown, ChevronUp, Download, Eye, RotateCcw } from "lucide-react";
 import type { ListOut } from "@/types/hotel";
-import type { BookingGuestDocOut, BookingGuestOut, BookingOut, ForeignGuestIn } from "@/types/stay";
+import { GUEST_TYPES, type BookingGuestDocOut, type BookingGuestOut, type BookingOut, type ForeignGuestIn } from "@/types/stay";
 import type { ChargeOut, PaymentOut } from "@/types/money";
+import { GuestIdNumberDisplay } from "@/components/checkin/reveal-id-button";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatStatus } from "@/lib/format-status";
@@ -219,6 +220,16 @@ function GuestCard({
             <dd>{humanizeIdProof(guest.id_proof_type)}</dd>
           </div>
         )}
+        <div className="sm:col-span-2">
+          <dt className="text-xs text-muted-foreground">{tck("idNumberShort")}</dt>
+          <dd className="mt-0.5">
+            <GuestIdNumberDisplay
+              guestId={guest.guest_id}
+              idLast4={guest.id_last4}
+              idProofType={guest.id_proof_type}
+            />
+          </dd>
+        </div>
         {guest.purpose_of_visit && (
           <div>
             <dt className="text-xs text-muted-foreground">{t("purposeOfVisit")}</dt>
@@ -337,6 +348,7 @@ function BookingDetailSheet({
   const t = useTranslations("bookings");
   const tc = useTranslations("common");
   const tm = useTranslations("money");
+  const tck = useTranslations("checkin");
   const api = useApi();
   const { activeHotelId } = useAuth();
 
@@ -461,6 +473,16 @@ function BookingDetailSheet({
               <SummaryRow
                 label={`${t("adults")} / ${t("children")}`}
                 value={`${b.adults} / ${b.children}`}
+              />
+              <SummaryRow
+                label={tck("guestTypeLabel")}
+                value={
+                  b.guest_type
+                    ? (GUEST_TYPES as readonly string[]).includes(b.guest_type)
+                      ? tck(`guestType_${b.guest_type}`)
+                      : b.guest_type
+                    : "—"
+                }
               />
               <SummaryRow
                 label={t("total")}

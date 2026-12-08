@@ -50,6 +50,8 @@ class BookingOut(ORMModel):
     primary_guest_id: UUID | None
     primary_guest_name: str | None = None
     primary_guest_phone: str | None = None
+    primary_guest_id_proof_type: str | None = None
+    primary_guest_id_last4: str | None = None
     rooms: list[BookingRoomOut] = []
     created_at: datetime
 
@@ -80,6 +82,7 @@ class BookingGuestOut(BaseModel):
     # Booking-specific alternate contact phone (does not change master record).
     alternate_contact_phone: str | None = None
     id_proof_type: str | None
+    id_last4: str | None = None
     documents: list[BookingGuestDocOut]
 
 

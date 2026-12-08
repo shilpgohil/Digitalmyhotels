@@ -173,7 +173,7 @@ export function FilterBar({
 
       {/* Search */}
       {onSearchChange !== undefined && (
-        <div className={cn("w-full min-w-0 sm:w-auto sm:min-w-[240px] sm:flex-1", searchClassName)}>
+        <div className={cn("w-full min-w-0 sm:w-auto sm:min-w-[300px] sm:flex-1", searchClassName)}>
           {/* Client spec 09/2026: 42px controls across the filter row */}
           <div className="relative sm:mt-5">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

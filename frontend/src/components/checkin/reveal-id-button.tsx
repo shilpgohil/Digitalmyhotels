@@ -4,10 +4,10 @@
  * returning guest (client 9-08 item 8). Only rendered for roles holding
  * guests.view_full_id; every click is written to the audit log server-side.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Eye } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineSpinner } from "@/components/ui/inline-spinner";
 import { useApi } from "@/lib/api/use-api";
@@ -18,9 +18,10 @@ import { PERMISSIONS } from "@/lib/permissions";
 interface RevealIdButtonProps {
   guestId: string | null | undefined;
   onRevealed: (idNumber: string) => void;
+  size?: "xs" | "sm";
 }
 
-export function RevealIdButton({ guestId, onRevealed }: RevealIdButtonProps) {
+export function RevealIdButton({ guestId, onRevealed, size = "sm" }: RevealIdButtonProps) {
   const t = useTranslations("checkin");
   const tc = useTranslations("common");
   const api = useApi();
@@ -52,9 +53,9 @@ export function RevealIdButton({ guestId, onRevealed }: RevealIdButtonProps) {
   return (
     <Button
       type="button"
-      size="sm"
+      size={size}
       variant="outline"
-      className="shrink-0"
+      className="shrink-0 print:hidden"
       disabled={busy}
       onClick={() => void reveal()}
       title={t("revealSavedIdHint")}
@@ -62,5 +63,54 @@ export function RevealIdButton({ guestId, onRevealed }: RevealIdButtonProps) {
       {busy ? <InlineSpinner size={14} /> : <Eye className="size-3.5" aria-hidden />}
       {t("revealSavedId")}
     </Button>
+  );
+}
+
+/**
+ * Masked guest ID number (`••••1234`) with audited reveal/hide toggle for
+ * read-only booking/stay detail views. Full number is never returned by list APIs.
+ */
+export function GuestIdNumberDisplay({
+  guestId,
+  idLast4,
+  idProofType,
+}: {
+  guestId: string;
+  idLast4?: string | null;
+  idProofType?: string | null;
+}) {
+  const t = useTranslations("checkin");
+  const [revealedId, setRevealedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRevealedId(null);
+  }, [guestId]);
+
+  if (revealedId) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span className="font-mono font-medium tabular-nums">{revealedId}</span>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          className="shrink-0 print:hidden"
+          onClick={() => setRevealedId(null)}
+        >
+          <EyeOff className="size-3" aria-hidden />
+          {t("hideSavedId")}
+        </Button>
+      </span>
+    );
+  }
+
+  const masked = idLast4 ? `••••${idLast4}` : "—";
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="font-mono font-medium tabular-nums">{masked}</span>
+      {(idLast4 || idProofType) && (
+        <RevealIdButton guestId={guestId} size="xs" onRevealed={setRevealedId} />
+      )}
+    </span>
   );
 }

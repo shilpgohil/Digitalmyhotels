@@ -106,3 +106,23 @@ def test_public_voucher_includes_special_requests() -> None:
     assert out.special_requests == "Need airport pickup at 6 AM"
 
 
+def test_booking_guest_out_includes_id_last4() -> None:
+    import uuid
+
+    from app.schemas.booking import BookingGuestOut
+
+    out = BookingGuestOut(
+        guest_id=uuid.uuid4(),
+        full_name="Asha Mehta",
+        phone_masked="••••••4321",
+        is_primary=True,
+        registration_number="REG-0001",
+        purpose_of_visit=None,
+        company_name=None,
+        id_proof_type="Aadhar Card",
+        id_last4="5678",
+        documents=[],
+    )
+    assert out.id_last4 == "5678"
+
+

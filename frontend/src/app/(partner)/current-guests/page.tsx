@@ -66,8 +66,9 @@ import {
   sharePdfFileViaNative,
 } from "@/lib/whatsapp-share";
 import { WhatsAppPhoneDialog } from "@/components/stay/whatsapp-phone-dialog";
+import { GuestIdNumberDisplay } from "@/components/checkin/reveal-id-button";
 import type { ListOut, RoomOut } from "@/types/hotel";
-import type { BookingGuestDocOut, BookingGuestOut, BookingOut, CurrentGuestOut, ForeignGuestIn, GuestOut } from "@/types/stay";
+import { GUEST_TYPES, type BookingGuestDocOut, type BookingGuestOut, type BookingOut, type CurrentGuestOut, type ForeignGuestIn, type GuestOut } from "@/types/stay";
 import { RequirePermission } from "@/components/auth/require-permission";
 
 /** `DD/MM/YYYY` plus `, HH:MM` when a time is present (no dangling comma). */
@@ -687,6 +688,7 @@ function StayDetailDialog({
   const tb = useTranslations("bookings");
   const tc = useTranslations("common");
   const tm = useTranslations("money");
+  const tck = useTranslations("checkin");
   const api = useApi();
   const { activeHotelId } = useAuth();
   const [busyAction, setBusyAction] = useState<"share" | "download" | null>(null);
@@ -932,6 +934,16 @@ function StayDetailDialog({
               </>
             )}
             <Detail label={`${tb("adults")} / ${tb("children")}`} value={`${b.adults} / ${b.children}`} />
+            <Detail
+              label={tck("guestTypeLabel")}
+              value={
+                b.guest_type
+                  ? (GUEST_TYPES as readonly string[]).includes(b.guest_type)
+                    ? tck(`guestType_${b.guest_type}`)
+                    : b.guest_type
+                  : "—"
+              }
+            />
             <Detail
               label={tb("payment")}
               value={(() => {
@@ -1202,6 +1214,14 @@ function RegisteredGuestCard({
             <span className="font-medium">{guest.id_proof_type}</span>
           </div>
         )}
+        <div className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-muted-foreground">{tck("idNumberShort")}: </span>
+          <GuestIdNumberDisplay
+            guestId={guest.guest_id}
+            idLast4={guest.id_last4}
+            idProofType={guest.id_proof_type}
+          />
+        </div>
         {/* Booking-only alternate contact phone (family visit / phone-change scenario) */}
         {guest.alternate_contact_phone && (
           <div className="col-span-2">

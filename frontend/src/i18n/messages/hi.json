@@ -2071,6 +2071,7 @@
     "readyToUpload": "✓ अपलोड के लिए तैयार",
     "savedOnFile": "✓ फ़ाइल में सहेजा गया",
     "revealSavedId": "सहेजी गई ID दिखाएँ",
+    "hideSavedId": "छुपाएँ",
     "revealSavedIdHint": "अतिथि का पूरा सहेजा गया ID नंबर लोड करें (यह एक्सेस ऑडिट होता है)",
     "savedIdLoaded": "सहेजा गया ID नंबर लोड हो गया",
     "noSavedId": "इस अतिथि के लिए कोई ID नंबर सहेजा नहीं गया है",

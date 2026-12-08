@@ -2071,6 +2071,7 @@
     "readyToUpload": "✓ Ready to Upload",
     "savedOnFile": "✓ Saved on file",
     "revealSavedId": "Show saved ID",
+    "hideSavedId": "Hide",
     "revealSavedIdHint": "Load the guest's full saved ID number (this access is audited)",
     "savedIdLoaded": "Saved ID number loaded",
     "noSavedId": "No ID number is saved for this guest",
