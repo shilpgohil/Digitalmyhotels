@@ -32,7 +32,8 @@
  *  7. POST /payments                   — if advance payment > 0
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CHECKIN_RESET_EVENT } from "@/lib/checkin-events";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -2667,10 +2668,14 @@ function CheckinSuccess({
 function CheckinForm({
   booking: bookingProp,
   onBack,
+  onCheckedIn,
+  onAlreadyCheckedIn,
   onDone,
 }: {
   readonly booking: BookingOut;
   readonly onBack: () => void;
+  readonly onCheckedIn?: () => void;
+  readonly onAlreadyCheckedIn?: () => void;
   readonly onDone: () => void;
 }) {
   const t = useTranslations("checkin");
@@ -3297,13 +3302,27 @@ function CheckinForm({
     },
     onSuccess: (result) => {
       setCheckinResult(result);
-    setError(null);
+      setError(null);
+      // Clear persisted booking hand-off & cache IMMEDIATELY on check-in success
+      // so leaving CheckinSuccess (View Invoice, sidebar, refresh) never revives
+      // this already-checked-in booking on the next visit to /checkin.
+      onCheckedIn?.();
       // Cross-page invalidation (plan Part 6): check-in moves rooms AND money.
       invalidateRoomState(queryClient);
       invalidateMoney(queryClient);
       toast.success(t("checkedInToastReg", { regs: result.registration_numbers.join(", ") }));
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : t("checkinFailed")),
+    onError: (e) => {
+      if (
+        e instanceof ApiError &&
+        (e.code === "already_checked_in" || e.code === "booking_not_checkinable")
+      ) {
+        toast.warning(e.message);
+        onAlreadyCheckedIn?.();
+        return;
+      }
+      setError(e instanceof ApiError ? e.message : t("checkinFailed"));
+    },
   });
 
   // ── Post-check-in success state ──────────────────────────────────────────
@@ -4109,7 +4128,13 @@ function CountControl({
   );
 }
 
-function WalkInCheckinForm({ onDone }: { readonly onDone: () => void }) {
+function WalkInCheckinForm({
+  onDone,
+  onResultShown,
+}: {
+  readonly onDone: () => void;
+  readonly onResultShown?: () => void;
+}) {
   const t = useTranslations("checkin");
   const ts = useTranslations("stay");
   const tb = useTranslations("bookings");
@@ -5160,6 +5185,7 @@ function WalkInCheckinForm({ onDone }: { readonly onDone: () => void }) {
     },
     onSuccess: ({ result, failedDocUploads }) => {
       setCheckinResult(result);
+      onResultShown?.();
       setError(null);
       // Check-in completed — only the RESTORED draft (if any) is now stale.
       // Other saved drafts belong to other guests and must survive.
@@ -6389,6 +6415,7 @@ function CheckinContent() {
   const [selectedBooking, setSelectedBooking] = useState<BookingOut | null>(null);
   // Remount key to reset the walk-in form after a completed check-in.
   const [walkInKey, setWalkInKey] = useState(0);
+  const walkInHasSuccessRef = useRef(false);
   const bookingUrlParam = searchParams.get("booking");
   const [pendingBookingId, setPendingBookingId] = useState<string | null>(() => {
     if (bookingUrlParam) return bookingUrlParam;
@@ -6396,43 +6423,71 @@ function CheckinContent() {
     return safeGetSession(checkinSessionKey(activeHotelId));
   });
 
+  const stripBookingQueryParams = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("booking") || url.searchParams.has("new")) {
+      url.searchParams.delete("booking");
+      url.searchParams.delete("new");
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
+
   // Sync reactive ?booking=<id> deep-links even when CheckinContent stays mounted.
+  // Clear any previously open booking so the freshly fetched server status is checked.
   useEffect(() => {
     if (bookingUrlParam) {
+      setSelectedBooking(null);
       setPendingBookingId(bookingUrlParam);
     }
   }, [bookingUrlParam]);
 
   // Direct booking lookup by ID so deep-linking from Advance Bookings never drops
   // to Walk-in Check-in due to stale arrivals cache or 50-item pagination.
+  // gcTime: 0 ensures previously checked-in bookings never hydrate from stale cache.
   const deepLinkBooking = useQuery({
     queryKey: ["booking", activeHotelId, pendingBookingId, "checkin-deeplink"],
     queryFn: () => api<BookingOut>(`/api/v1/bookings/${pendingBookingId}`),
     enabled: !!activeHotelId && !!pendingBookingId && !selectedBooking,
     staleTime: 0,
+    gcTime: 0,
     retry: 1,
   });
 
   useEffect(() => {
-    if (!pendingBookingId) return;
+    if (!pendingBookingId || deepLinkBooking.isFetching) return;
     if (deepLinkBooking.data) {
-      setSelectedBooking(deepLinkBooking.data);
+      const b = deepLinkBooking.data;
       setPendingBookingId(null);
       safeRemoveSession(checkinSessionKey(activeHotelId));
-      if (typeof window !== "undefined") {
-        const url = new URL(window.location.href);
-        if (url.searchParams.has("booking") || url.searchParams.has("new")) {
-          url.searchParams.delete("booking");
-          url.searchParams.delete("new");
-          window.history.replaceState({}, "", url.toString());
-        }
+      stripBookingQueryParams();
+      if (b.status !== "confirmed" && b.status !== "pending") {
+        toast.warning(
+          b.status === "checked_in"
+            ? t("alreadyCheckedInNotice", { bookingNumber: b.booking_number })
+            : t("bookingNotCheckinableNotice", { bookingNumber: b.booking_number }),
+        );
+        queryClient.invalidateQueries({ queryKey: ["bookings", activeHotelId] });
+        return;
       }
+      setSelectedBooking(b);
     } else if (deepLinkBooking.isError) {
       toast.error(tc("error"));
       setPendingBookingId(null);
       safeRemoveSession(checkinSessionKey(activeHotelId));
+      stripBookingQueryParams();
     }
-  }, [pendingBookingId, deepLinkBooking.data, deepLinkBooking.isError, activeHotelId, tc]);
+  }, [
+    pendingBookingId,
+    deepLinkBooking.data,
+    deepLinkBooking.isError,
+    deepLinkBooking.isFetching,
+    activeHotelId,
+    queryClient,
+    stripBookingQueryParams,
+    t,
+    tc,
+  ]);
 
   // Confirmed bookings arriving — rendered as the compact arrivals strip.
   const bookings = useQuery({
@@ -6454,11 +6509,37 @@ function CheckinContent() {
   const defaultOutTime = hotelSettings.data?.check_out_time?.slice(0, 5);
 
   // Check-in changes room state, money, and guest records — refresh all families.
-  const invalidate = () => {
+  const invalidate = useCallback(() => {
     invalidateRoomState(queryClient);
     invalidateMoney(queryClient);
+    queryClient.invalidateQueries({ queryKey: ["booking", activeHotelId] });
     queryClient.invalidateQueries({ queryKey: ["guests", activeHotelId] });
-  };
+  }, [activeHotelId, queryClient]);
+
+  const clearBookingSelection = useCallback(() => {
+    safeRemoveSession(checkinSessionKey(activeHotelId));
+    setPendingBookingId(null);
+    setSelectedBooking(null);
+    stripBookingQueryParams();
+  }, [activeHotelId, stripBookingQueryParams]);
+
+  // Reset back to the fresh Walk-in + Arrivals screen when clicking "Guest Check-in"
+  // in the sidebar or mobile tab bar while already on /checkin.
+  useEffect(() => {
+    const onReset = () => {
+      safeRemoveSession(checkinSessionKey(activeHotelId));
+      setPendingBookingId(null);
+      setSelectedBooking(null);
+      stripBookingQueryParams();
+      queryClient.invalidateQueries({ queryKey: ["bookings", activeHotelId] });
+      if (walkInHasSuccessRef.current) {
+        walkInHasSuccessRef.current = false;
+        setWalkInKey((k) => k + 1);
+      }
+    };
+    window.addEventListener(CHECKIN_RESET_EVENT, onReset);
+    return () => window.removeEventListener(CHECKIN_RESET_EVENT, onReset);
+  }, [activeHotelId, queryClient, stripBookingQueryParams]);
 
   if (pendingBookingId && !selectedBooking && !deepLinkBooking.isError) {
     return (
@@ -6480,17 +6561,27 @@ function CheckinContent() {
         <PartnerHeader title={ts("checkinTitle")} subtitle={tn("frontDesk")} />
         <main className="flex-1 overflow-y-auto bg-[#f5f5f0] p-4 sm:p-6">
           <CheckinForm
+            key={selectedBooking.id}
             booking={selectedBooking}
             onBack={() => {
+              clearBookingSelection();
+              if (searchParams.has("booking") || searchParams.has("new")) {
+                router.replace("/checkin");
+              }
+            }}
+            onCheckedIn={() => {
               safeRemoveSession(checkinSessionKey(activeHotelId));
-              setSelectedBooking(null);
+              invalidate();
+            }}
+            onAlreadyCheckedIn={() => {
+              clearBookingSelection();
+              invalidate();
               if (searchParams.has("booking") || searchParams.has("new")) {
                 router.replace("/checkin");
               }
             }}
             onDone={() => {
-              safeRemoveSession(checkinSessionKey(activeHotelId));
-              setSelectedBooking(null);
+              clearBookingSelection();
               invalidate();
               if (searchParams.has("booking") || searchParams.has("new")) {
                 router.replace("/checkin");
@@ -6514,6 +6605,15 @@ function CheckinContent() {
             defaultInTime={defaultInTime}
             defaultOutTime={defaultOutTime}
             onSelect={(booking) => {
+              if (booking.status !== "confirmed" && booking.status !== "pending") {
+                toast.warning(
+                  booking.status === "checked_in"
+                    ? t("alreadyCheckedInNotice", { bookingNumber: booking.booking_number })
+                    : t("bookingNotCheckinableNotice", { bookingNumber: booking.booking_number }),
+                );
+                queryClient.invalidateQueries({ queryKey: ["bookings", activeHotelId] });
+                return;
+              }
               safeSetSession(checkinSessionKey(activeHotelId), booking.id);
               setSelectedBooking(booking);
             }}
@@ -6535,7 +6635,11 @@ function CheckinContent() {
           </div>
           <WalkInCheckinForm
             key={walkInKey}
+            onResultShown={() => {
+              walkInHasSuccessRef.current = true;
+            }}
             onDone={() => {
+              walkInHasSuccessRef.current = false;
               invalidate();
               setWalkInKey((k) => k + 1);
               // Scroll back to the top of the walk-in area so the freshly

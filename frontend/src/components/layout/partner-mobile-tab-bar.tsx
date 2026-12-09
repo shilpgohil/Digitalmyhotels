@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
 import { ASSISTANT_SHEET_EVENT } from "@/lib/assistant/assistant-context";
+import { clearCheckinSessionHandoff, dispatchCheckinReset } from "@/lib/checkin-events";
 import { PERMISSIONS, type PermissionCode } from "@/lib/permissions";
 
 /**
@@ -210,6 +211,15 @@ export function PartnerMobileTabBar() {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
+              onClick={() => {
+                if (href === "/checkin") {
+                  if (curPath === "/checkin") {
+                    dispatchCheckinReset();
+                  } else {
+                    clearCheckinSessionHandoff();
+                  }
+                }
+              }}
               className={cn(
                 "relative flex-1 min-w-0 h-full flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full transition-all duration-150 active:scale-95 active:duration-75",
                 active

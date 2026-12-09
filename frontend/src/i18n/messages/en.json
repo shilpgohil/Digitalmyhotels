@@ -2313,6 +2313,8 @@
     "paymentOther": "Other",
     "advancePaid": "Advance Paid",
     "abAdvanceAmount": "Advance Amount (₹)",
+    "alreadyCheckedInNotice": "Booking {bookingNumber} is already checked in.",
+    "bookingNotCheckinableNotice": "Booking {bookingNumber} cannot be checked in.",
     "abEnterZeroHint": "Enter 0 if collecting later",
     "abPaymentMode": "Payment Mode",
     "abModeCash": "Cash",

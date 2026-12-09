@@ -35,6 +35,7 @@ import { useApi } from "@/lib/api/use-api";
 import { API_BASE } from "@/lib/api/client";
 import { getAccessToken } from "@/lib/auth/session";
 import { PERMISSIONS, type PermissionCode } from "@/lib/permissions";
+import { clearCheckinSessionHandoff, dispatchCheckinReset } from "@/lib/checkin-events";
 import type { HotelOut } from "@/types/hotel";
 
 interface NavItem {
@@ -349,7 +350,16 @@ export function PartnerNav({ onNavigate }: { readonly onNavigate?: () => void })
                       href={item.href}
                       data-tour={`nav-${item.href.replace("/", "")}`}
                       aria-current={active ? "page" : undefined}
-                      onClick={onNavigate}
+                      onClick={() => {
+                        if (item.href === "/checkin") {
+                          if (pathname === "/checkin") {
+                            dispatchCheckinReset();
+                          } else {
+                            clearCheckinSessionHandoff();
+                          }
+                        }
+                        onNavigate?.();
+                      }}
                       className={cn(
                         // Modern depth: smooth 180ms transitions, gold pill glow, micro-spring tactile press
                         "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all duration-200 active:scale-[0.98]",

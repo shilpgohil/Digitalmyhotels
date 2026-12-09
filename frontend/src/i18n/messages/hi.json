@@ -2313,6 +2313,8 @@
     "paymentOther": "अन्य",
     "advancePaid": "अग्रिम भुगतान",
     "abAdvanceAmount": "अग्रिम राशि (₹)",
+    "alreadyCheckedInNotice": "बुकिंग {bookingNumber} पहले ही चेक-इन हो चुकी है।",
+    "bookingNotCheckinableNotice": "बुकिंग {bookingNumber} का चेक-इन नहीं किया जा सकता।",
     "abEnterZeroHint": "बाद में भुगतान लेने के लिए 0 दर्ज करें",
     "abPaymentMode": "भुगतान माध्यम",
     "abModeCash": "नकद",
