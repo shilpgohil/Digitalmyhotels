@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, FileText, MessageCircle, Printer, Share2 } from "lucide-react";
+import { Download, FileText, MessageCircle, Printer, Search, Share2, X } from "lucide-react";
 import { PartnerHeader } from "@/components/layout/partner-header";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { ConfirmDialog, useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -69,6 +70,44 @@ function InvoicesContent() {
     searchParams.get("booking_invoice") ||
     searchParams.get("booking") ||
     "";
+  const urlQuery = searchParams.get("q") ?? "";
+  const [search, setSearch] = useState(urlQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlQuery);
+
+  // Debounce search so typing feels responsive without firing a query per keystroke.
+  useEffect(() => {
+    if (!search) {
+      setDebouncedSearch("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Reflect external URL ?q= updates into local input.
+  useEffect(() => {
+    if (urlQuery !== search) {
+      setSearch(urlQuery);
+      setDebouncedSearch(urlQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only respond to external URL changes
+  }, [urlQuery]);
+
+  // Keep ?q= synchronized with debounced search without clobbering booking_id.
+  useEffect(() => {
+    const trimmed = debouncedSearch.trim();
+    const current = (searchParams.get("q") ?? "").trim();
+    if (trimmed === current) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (trimmed) {
+      params.set("q", trimmed);
+    } else {
+      params.delete("q");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/invoices?${qs}` : "/invoices", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- router identity is stable
+  }, [debouncedSearch]);
 
   // Selected invoice for the styled preview card.
   const [selectedId, setSelectedId] = useState("");
@@ -87,15 +126,17 @@ function InvoicesContent() {
   /** Scroll target for the preview card. */
   const previewRef = useRef<HTMLDivElement>(null);
 
+  const trimmedSearch = debouncedSearch.trim();
+
   useEffect(() => {
     setPage(1);
-  }, [bookingParam]);
+  }, [bookingParam, trimmedSearch]);
 
   const invoices = useQuery({
-    queryKey: ["invoices", activeHotelId, bookingParam, page],
+    queryKey: ["invoices", activeHotelId, bookingParam, trimmedSearch, page],
     queryFn: () =>
       api<ListOut<InvoiceOut>>(
-        `/api/v1/invoices?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${bookingParam ? `&booking_id=${bookingParam}` : ""}`,
+        `/api/v1/invoices?limit=${DEFAULT_PAGE_SIZE}&offset=${(page - 1) * DEFAULT_PAGE_SIZE}${bookingParam ? `&booking_id=${bookingParam}` : ""}${trimmedSearch ? `&q=${encodeURIComponent(trimmedSearch)}` : ""}`,
       ),
     enabled: !!activeHotelId,
     placeholderData: keepPreviousData,
@@ -377,8 +418,33 @@ function InvoicesContent() {
       `}</style>
       <PartnerHeader title={t("title")} subtitle={tn("money")} />
       <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="mb-4 flex justify-end">
-          <GenerateDialog onDone={invalidate} />
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full sm:w-auto sm:min-w-[320px] sm:max-w-md sm:flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              className="h-[42px] bg-white pl-9 pr-9"
+              placeholder={t("searchPlaceholder")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label={t("searchPlaceholder")}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label={tc("clear")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+          <div className="shrink-0">
+            <GenerateDialog onDone={invalidate} />
+          </div>
         </div>
         {/* Filtered by booking banner */}
         {bookingParam && (
@@ -415,7 +481,18 @@ function InvoicesContent() {
             </p>
           )}
           {invoices.data?.items.length === 0 && (
-            <EmptyState icon={FileText} title={t("noInvoices")} subtitle={t("noInvoicesHint")} />
+            <EmptyState
+              icon={FileText}
+              title={t("noInvoices")}
+              subtitle={trimmedSearch ? undefined : t("noInvoicesHint")}
+              action={
+                trimmedSearch ? (
+                  <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                    {tc("clear")}
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
           {invoices.data && invoices.data.items.length > 0 && (
             <Table className="min-w-[820px]">
@@ -902,7 +979,10 @@ function GenerateDialog({ onDone }: { onDone: () => void }) {
 export default function InvoicesPage() {
   return (
     <RequirePermission permission={PERMISSIONS.invoicesManage}>
-      <InvoicesContent />
+      {/* Suspense is required by Next.js App Router for useSearchParams() */}
+      <Suspense fallback={<div className="flex-1 p-6"><Skeleton className="h-10 w-full" /></div>}>
+        <InvoicesContent />
+      </Suspense>
     </RequirePermission>
   );
 }

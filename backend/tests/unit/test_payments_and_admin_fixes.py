@@ -106,3 +106,85 @@ class TestSuperAdminActiveHotelsIncludesTrial:
         counts = await _hotel_status_counts(db)
         assert counts["active"] == 2
         assert any("'active'" in sql and "'trial'" in sql for sql in captured)
+
+
+class TestInvoiceAndExpenseSearch:
+    """Verify server-side `q` search joins related tables & searches expected columns."""
+
+    @staticmethod
+    def _mock_db(captured: list[str]) -> MagicMock:
+        from sqlalchemy.dialects import postgresql
+
+        class FakeScalars:
+            def all(self):
+                return []
+
+        class FakeResult:
+            def scalars(self):
+                return FakeScalars()
+
+            def scalar_one(self):
+                return 0
+
+        async def fake_execute(stmt):
+            captured.append(
+                str(
+                    stmt.compile(
+                        dialect=postgresql.dialect(),
+                        compile_kwargs={"literal_binds": True},
+                    )
+                )
+            )
+            return FakeResult()
+
+        db = MagicMock()
+        db.execute = AsyncMock(side_effect=fake_execute)
+        return db
+
+    @staticmethod
+    def _tenant():
+        from uuid import uuid4
+
+        from app.core.permissions import RoleCode
+        from app.core.tenant import TenantContext
+
+        return TenantContext(
+            user_id=uuid4(),
+            hotel_id=uuid4(),
+            role=RoleCode.OWNER,
+            is_super_admin=False,
+        )
+
+    @pytest.mark.asyncio
+    async def test_list_invoices_search_matches_invoice_booking_guest_and_phone(self) -> None:
+        from app.services.invoices import list_invoices
+
+        captured: list[str] = []
+        db = self._mock_db(captured)
+        items, total = await list_invoices(db, self._tenant(), query="  BK-0100  ")
+        assert items == []
+        assert total == 0
+        sql = "\n".join(captured)
+        assert "invoices.invoice_number ILIKE '%%BK-0100%%'" in sql
+        assert "invoices.guest_name ILIKE '%%BK-0100%%'" in sql
+        assert "bookings.booking_number ILIKE '%%BK-0100%%'" in sql
+        assert "guests.normalized_phone ILIKE '%%BK-0100%%'" in sql
+
+    @pytest.mark.asyncio
+    async def test_list_expenses_search_matches_description_vendor_category_bill_and_mode(
+        self,
+    ) -> None:
+        from app.services.expenses import list_expenses
+
+        captured: list[str] = []
+        db = self._mock_db(captured)
+        items, total = await list_expenses(db, self._tenant(), query="  Sharma  ")
+        assert items == []
+        assert total == 0
+        sql = "\n".join(captured)
+        assert "expenses.description ILIKE '%%Sharma%%'" in sql
+        assert "expenses.bill_number ILIKE '%%Sharma%%'" in sql
+        assert "vendors.name ILIKE '%%Sharma%%'" in sql
+        assert "expense_categories.name ILIKE '%%Sharma%%'" in sql
+        assert "expenses.payment_method ILIKE '%%Sharma%%'" in sql
+        assert "expenses.status ILIKE '%%Sharma%%'" in sql

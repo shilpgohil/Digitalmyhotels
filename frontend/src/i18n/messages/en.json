@@ -1101,7 +1101,8 @@
     "filteredByBooking": "Filtered by Booking",
     "showingSpecificGuest": "Showing invoice for selected guest",
     "showAllInvoices": "Show All Invoices",
-    "bookingLabel": "Booking"
+    "bookingLabel": "Booking",
+    "searchPlaceholder": "Search invoice no., booking no. or guest…"
   },
   "restaurantBilling": {
     "title": "Restaurant Billing",
@@ -1216,6 +1217,7 @@
     "selectCategory": "Select Category",
     "selectVendor": "Select Vendor",
     "allMethods": "All Payment Modes",
+    "searchPlaceholder": "Search description, vendor or mode…",
     "viewReceipt": "View receipt",
     "receiptUploadFailed": "Expense saved, but the receipt upload failed",
     "receiptTooLarge": "PDF receipt must be 5 MB or smaller",

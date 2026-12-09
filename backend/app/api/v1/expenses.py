@@ -138,6 +138,7 @@ async def list_expenses(
     to_date: date | None = Query(default=None),
     category_id: UUID | None = Query(default=None),
     payment_method: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     tenant: TenantContext = Depends(require_permissions(Permission.EXPENSES_VIEW)),
@@ -151,6 +152,7 @@ async def list_expenses(
         to_date=to_date,
         category_id=category_id,
         payment_method=payment_method,
+        query=q,
         limit=limit,
         offset=offset,
     )
@@ -164,6 +166,7 @@ async def export_expenses_csv(
     to_date: date | None = Query(default=None),
     category_id: UUID | None = Query(default=None),
     payment_method: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=100),
     tenant: TenantContext = Depends(require_permissions(Permission.EXPENSES_VIEW)),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
@@ -175,6 +178,7 @@ async def export_expenses_csv(
         to_date=to_date,
         category_id=category_id,
         payment_method=payment_method,
+        query=q,
     )
     return Response(
         content=csv_content,

@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -304,6 +304,7 @@ async def list_invoices(
     (ss12: "Invoice ID wrong" — staff need to see BH-0013 next to INV-00013).
     """
     from app.models.booking import Booking as _Booking
+    from app.models.guest import Guest as _Guest
 
     hotel_id = tenant.require_hotel()
     stmt = select(Invoice).where(Invoice.hotel_id == hotel_id)
@@ -315,8 +316,27 @@ async def list_invoices(
         stmt = stmt.where(Invoice.invoice_date >= from_date)
     if to_date:
         stmt = stmt.where(Invoice.invoice_date <= to_date)
-    if query:
-        stmt = stmt.where(Invoice.invoice_number.ilike(f"%{query}%"))
+    trimmed = query.strip() if query else ""
+    if trimmed:
+        pattern = f"%{trimmed}%"
+        stmt = (
+            stmt.outerjoin(
+                _Booking,
+                (_Booking.id == Invoice.booking_id) & (_Booking.hotel_id == hotel_id),
+            )
+            .outerjoin(
+                _Guest,
+                (_Guest.id == _Booking.primary_guest_id) & (_Guest.hotel_id == hotel_id),
+            )
+            .where(
+                or_(
+                    Invoice.invoice_number.ilike(pattern),
+                    Invoice.guest_name.ilike(pattern),
+                    _Booking.booking_number.ilike(pattern),
+                    _Guest.normalized_phone.ilike(pattern),
+                )
+            )
+        )
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
     result = await db.execute(
         stmt.options(*INVOICE_LOAD)
@@ -331,8 +351,6 @@ async def list_invoices(
     booking_num_map: dict = {}
     guest_phone_map: dict = {}
     if booking_ids:
-        from app.models.guest import Guest as _Guest
-
         rows = (
             await db.execute(
                 select(_Booking.id, _Booking.booking_number, _Guest.normalized_phone)

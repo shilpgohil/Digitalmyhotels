@@ -176,13 +176,23 @@ export function FilterBar({
         <div className={cn("w-full min-w-0 sm:w-auto sm:min-w-[300px] sm:flex-1", searchClassName)}>
           {/* Client spec 09/2026: 42px controls across the filter row */}
           <div className="relative sm:mt-5">
-            <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
-              className="pl-8 h-[42px]"
+              className={cn("pl-8 h-[42px]", searchValue ? "pr-8" : undefined)}
               placeholder={searchPlaceholder}
               value={searchValue ?? ""}
               onChange={(e) => onSearchChange(e.target.value)}
             />
+            {searchValue && (
+              <button
+                type="button"
+                onClick={() => onSearchChange("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            )}
           </div>
         </div>
       )}

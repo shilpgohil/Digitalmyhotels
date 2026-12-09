@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 import { DataTable } from "@/components/ui/data-table";
 import { DEFAULT_PAGE_SIZE, PaginationFooter } from "@/components/ui/pagination-footer";
@@ -77,15 +79,52 @@ function ExpensesContent() {
   const api = useApi();
   const { activeHotelId, can } = useAuth();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const urlQuery = searchParams.get("q") ?? "";
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const rejectConfirm = useConfirmDialog();
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [filterCategoryId, setFilterCategoryId] = useState("");
   const [filterMethod, setFilterMethod] = useState("");
+  const [search, setSearch] = useState(urlQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlQuery);
   // Which time-period chip is active; null = manual dates entered.
   const [period, setPeriod] = useState<Period | null>("all");
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (!search) {
+      setDebouncedSearch("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (urlQuery !== search) {
+      setSearch(urlQuery);
+      setDebouncedSearch(urlQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only respond to external URL changes
+  }, [urlQuery]);
+
+  useEffect(() => {
+    const trimmed = debouncedSearch.trim();
+    const current = (searchParams.get("q") ?? "").trim();
+    if (trimmed === current) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (trimmed) {
+      params.set("q", trimmed);
+    } else {
+      params.delete("q");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/expenses?${qs}` : "/expenses", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- router identity is stable
+  }, [debouncedSearch]);
 
   const selectPeriod = (p: Period) => {
     setPeriod(p);
@@ -106,15 +145,18 @@ function ExpensesContent() {
     setPage(1);
   };
 
+  const trimmedSearch = debouncedSearch.trim();
+
   useEffect(() => {
     setPage(1);
-  }, [fromDate, toDate, filterCategoryId, filterMethod]);
+  }, [fromDate, toDate, filterCategoryId, filterMethod, trimmedSearch]);
 
   const filterQs = [
     fromDate && `from_date=${fromDate}`,
     toDate && `to_date=${toDate}`,
     filterCategoryId && `category_id=${filterCategoryId}`,
     filterMethod && `payment_method=${filterMethod}`,
+    trimmedSearch && `q=${encodeURIComponent(trimmedSearch)}`,
   ]
     .filter(Boolean)
     .join("&");
@@ -373,12 +415,16 @@ function ExpensesContent() {
           select2Options={FILTER_MODES.map((m) => ({ value: m, label: t(`mode_${m}`) }))}
           select2Placeholder={t("allMethods")}
           select2Label={t("paymentMode")}
-          hasActiveFilters={!!(fromDate || toDate || filterCategoryId || filterMethod)}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={t("searchPlaceholder")}
+          hasActiveFilters={!!(fromDate || toDate || filterCategoryId || filterMethod || search)}
           onClear={() => {
             setFromDate("");
             setToDate("");
             setFilterCategoryId("");
             setFilterMethod("");
+            setSearch("");
             setPeriod("all");
             setPage(1);
           }}
@@ -1049,7 +1095,10 @@ export default function ExpensesPage() {
   return (
     <RequireAccessMode mode="checkin_expense">
       <RequirePermission permission={PERMISSIONS.expensesView}>
-        <ExpensesContent />
+        {/* Suspense is required by Next.js App Router for useSearchParams() */}
+        <Suspense fallback={<div className="flex-1 p-6"><Skeleton className="h-10 w-full" /></div>}>
+          <ExpensesContent />
+        </Suspense>
       </RequirePermission>
     </RequireAccessMode>
   );

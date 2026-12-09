@@ -7,7 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, ValidationAppError
@@ -123,6 +123,7 @@ async def list_expenses(
     to_date: date | None = None,
     category_id: UUID | None = None,
     payment_method: str | None = None,
+    query: str | None = None,
     limit: int | None = 50,
     offset: int = 0,
 ) -> tuple[list[Expense], int]:
@@ -138,6 +139,30 @@ async def list_expenses(
         stmt = stmt.where(Expense.category_id == category_id)
     if payment_method:
         stmt = stmt.where(Expense.payment_method == payment_method)
+    trimmed = query.strip() if query else ""
+    if trimmed:
+        pattern = f"%{trimmed}%"
+        stmt = (
+            stmt.outerjoin(
+                Vendor,
+                (Vendor.id == Expense.vendor_id) & (Vendor.hotel_id == hotel_id),
+            )
+            .outerjoin(
+                ExpenseCategory,
+                (ExpenseCategory.id == Expense.category_id)
+                & (ExpenseCategory.hotel_id == hotel_id),
+            )
+            .where(
+                or_(
+                    Expense.description.ilike(pattern),
+                    Expense.bill_number.ilike(pattern),
+                    Vendor.name.ilike(pattern),
+                    ExpenseCategory.name.ilike(pattern),
+                    Expense.payment_method.ilike(pattern),
+                    Expense.status.ilike(pattern),
+                )
+            )
+        )
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
     query_stmt = stmt.order_by(Expense.expense_date.desc(), Expense.created_at.desc())
     if limit is not None:
@@ -573,6 +598,7 @@ async def export_expenses_csv(
     to_date: date | None = None,
     category_id: UUID | None = None,
     payment_method: str | None = None,
+    query: str | None = None,
 ) -> str:
     """Generate CSV string of expenses matching filters, or all expenses if unfiltered."""
     hotel_id = tenant.require_hotel()
@@ -584,6 +610,7 @@ async def export_expenses_csv(
         to_date=to_date,
         category_id=category_id,
         payment_method=payment_method,
+        query=query,
         limit=None,
         offset=0,
     )
