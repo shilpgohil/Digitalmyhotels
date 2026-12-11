@@ -188,3 +188,76 @@ class TestInvoiceAndExpenseSearch:
         assert "expense_categories.name ILIKE '%%Sharma%%'" in sql
         assert "expenses.payment_method ILIKE '%%Sharma%%'" in sql
         assert "expenses.status ILIKE '%%Sharma%%'" in sql
+
+
+class TestPlanHotelVisibility:
+    """Verify per-hotel plan visibility filtering and renewal-request guard."""
+
+    @pytest.mark.asyncio
+    async def test_list_plans_with_hotel_id_filters_hidden_overrides(self) -> None:
+        from uuid import uuid4
+
+        from sqlalchemy.dialects import postgresql
+
+        from app.services.subscriptions import list_plans
+
+        captured: list[str] = []
+
+        class FakeScalars:
+            def all(self):
+                return []
+
+        class FakeResult:
+            def scalars(self):
+                return FakeScalars()
+
+        async def fake_execute(stmt):
+            captured.append(
+                str(
+                    stmt.compile(
+                        dialect=postgresql.dialect(),
+                        compile_kwargs={"literal_binds": True},
+                    )
+                )
+            )
+            return FakeResult()
+
+        db = MagicMock()
+        db.execute = AsyncMock(side_effect=fake_execute)
+        hotel_id = uuid4()
+        items = await list_plans(db, hotel_id=hotel_id)
+        assert items == []
+        sql = "\n".join(captured)
+        assert "subscription_plan_hotel_visibility" in sql
+        assert str(hotel_id) in sql
+        assert "coalesce" in sql.lower()
+
+    @pytest.mark.asyncio
+    async def test_create_renewal_request_rejects_hidden_plan_for_hotel(self) -> None:
+        from decimal import Decimal
+        from uuid import uuid4
+
+        from app.core.errors import ForbiddenError
+        from app.models.platform import SubscriptionPlan
+        from app.services.subscriptions import create_renewal_request
+
+        db = MagicMock()
+        db.scalar = AsyncMock(return_value=False)
+
+        plan = SubscriptionPlan(
+            id=uuid4(),
+            code="monthly",
+            name="1 Month",
+            price=Decimal("999.00"),
+            duration_days=30,
+            trial_days=14,
+            is_active=True,
+        )
+        with pytest.raises(ForbiddenError) as exc:
+            await create_renewal_request(
+                db,
+                hotel_id=uuid4(),
+                plan=plan,
+                requested_by_id=uuid4(),
+            )
+        assert exc.value.code == "plan_hidden_for_hotel"

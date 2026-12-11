@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, literal_column, not_, or_, select
+from sqlalchemy import and_, case, delete, func, literal_column, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, ValidationAppError
@@ -14,12 +14,18 @@ from app.models.booking import CheckIn
 from app.models.hotel import Hotel, HotelSettings
 from app.models.invoice import GstSettings
 from app.models.payment import Payment
-from app.models.platform import Subscription, SubscriptionPlan
+from app.models.platform import (
+    Subscription,
+    SubscriptionPlan,
+    SubscriptionPlanHotelVisibility,
+)
 from app.models.user import HotelMembership, Role, User
 from app.schemas.platform import (
     CreateHotelRequest,
     HotelAdminListOut,
     HotelAdminOut,
+    PlanHotelVisibilityItemOut,
+    PlanHotelVisibilityOut,
     PlatformDashboardOut,
 )
 from app.services.audit import write_audit
@@ -999,6 +1005,128 @@ async def update_plan(
     )
     await db.flush()
     return plan
+
+
+async def get_plan_hidden_counts(db: AsyncSession) -> dict[UUID, int]:
+    """Batched count of hidden hotels per subscription plan."""
+    rows = (
+        await db.execute(
+            select(
+                SubscriptionPlanHotelVisibility.plan_id,
+                func.count(SubscriptionPlanHotelVisibility.id),
+            )
+            .where(SubscriptionPlanHotelVisibility.is_visible.is_(False))
+            .group_by(SubscriptionPlanHotelVisibility.plan_id)
+        )
+    ).all()
+    return {plan_id: int(cnt) for plan_id, cnt in rows}
+
+
+async def get_plan_hotel_visibility(
+    db: AsyncSession, plan_id: UUID
+) -> PlanHotelVisibilityOut:
+    """List every hotel with its Show/Hide state for a subscription plan."""
+    plan = (
+        await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.id == plan_id))
+    ).scalar_one_or_none()
+    if plan is None:
+        raise NotFoundError("Plan not found")
+
+    rows = (
+        await db.execute(
+            select(
+                Hotel.id,
+                Hotel.name,
+                Hotel.city,
+                Hotel.status,
+                func.coalesce(SubscriptionPlanHotelVisibility.is_visible, True),
+            )
+            .outerjoin(
+                SubscriptionPlanHotelVisibility,
+                (SubscriptionPlanHotelVisibility.hotel_id == Hotel.id)
+                & (SubscriptionPlanHotelVisibility.plan_id == plan_id),
+            )
+            .order_by(Hotel.name.asc())
+        )
+    ).all()
+
+    return PlanHotelVisibilityOut(
+        plan_id=plan.id,
+        plan_name=plan.name,
+        items=[
+            PlanHotelVisibilityItemOut(
+                hotel_id=h_id,
+                hotel_name=h_name,
+                city=h_city,
+                status=h_status,
+                is_visible=bool(vis),
+            )
+            for h_id, h_name, h_city, h_status, vis in rows
+        ],
+    )
+
+
+async def update_plan_hotel_visibility(
+    db: AsyncSession,
+    plan_id: UUID,
+    hidden_hotel_ids: list[UUID],
+    *,
+    actor_id: UUID,
+    correlation_id: str | None = None,
+) -> PlanHotelVisibilityOut:
+    """Replace the hidden-hotel set for a plan (all other hotels stay shown)."""
+    plan = (
+        await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.id == plan_id))
+    ).scalar_one_or_none()
+    if plan is None:
+        raise NotFoundError("Plan not found")
+
+    unique_ids = list(dict.fromkeys(hidden_hotel_ids))
+    if unique_ids:
+        valid_ids = set(
+            (
+                await db.execute(select(Hotel.id).where(Hotel.id.in_(unique_ids)))
+            ).scalars()
+        )
+        unique_ids = [hid for hid in unique_ids if hid in valid_ids]
+
+    prev_hidden = list(
+        (
+            await db.execute(
+                select(SubscriptionPlanHotelVisibility.hotel_id).where(
+                    SubscriptionPlanHotelVisibility.plan_id == plan_id,
+                    SubscriptionPlanHotelVisibility.is_visible.is_(False),
+                )
+            )
+        ).scalars()
+    )
+
+    await db.execute(
+        delete(SubscriptionPlanHotelVisibility).where(
+            SubscriptionPlanHotelVisibility.plan_id == plan_id
+        )
+    )
+    for hid in unique_ids:
+        db.add(
+            SubscriptionPlanHotelVisibility(
+                plan_id=plan_id,
+                hotel_id=hid,
+                is_visible=False,
+            )
+        )
+
+    await write_audit(
+        db,
+        action="platform.plan_visibility_updated",
+        entity_type="subscription_plan",
+        entity_id=plan.id,
+        actor_id=actor_id,
+        before={"hidden_hotel_ids": [str(x) for x in prev_hidden]},
+        after={"hidden_hotel_ids": [str(x) for x in unique_ids]},
+        correlation_id=correlation_id,
+    )
+    await db.flush()
+    return await get_plan_hotel_visibility(db, plan_id)
 
 
 def _mask_phone(phone: str | None) -> str:

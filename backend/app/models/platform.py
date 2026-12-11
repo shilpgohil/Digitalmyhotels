@@ -15,6 +15,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -37,6 +38,29 @@ class SubscriptionPlan(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     duration_days: Mapped[int] = mapped_column(Integer, nullable=False)
     trial_days: Mapped[int] = mapped_column(Integer, default=14, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class SubscriptionPlanHotelVisibility(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Per-hotel visibility override for a subscription plan (default: shown)."""
+
+    __tablename__ = "subscription_plan_hotel_visibility"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "hotel_id", name="uq_plan_hotel_visibility"),
+    )
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("subscription_plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    hotel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("hotels.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    is_visible: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
 class Subscription(Base, UUIDPrimaryKeyMixin, TimestampMixin):

@@ -18,6 +18,7 @@ from app.models.platform import (
     PlatformConfig,
     Subscription,
     SubscriptionPlan,
+    SubscriptionPlanHotelVisibility,
     SubscriptionRenewalRequest,
 )
 from app.models.room import Room, RoomAmenity, RoomType
@@ -64,6 +65,7 @@ __all__ = [
     "DailyClosing",
     "ShiftHandover",
     "SubscriptionPlan",
+    "SubscriptionPlanHotelVisibility",
     "Subscription",
     "SubscriptionRenewalRequest",
     "Notification",

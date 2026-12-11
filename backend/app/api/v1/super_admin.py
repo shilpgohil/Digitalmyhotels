@@ -22,6 +22,8 @@ from app.schemas.platform import (
     BillingHistoryListOut,
     CreateHotelRequest,
     HotelAdminListOut,
+    PlanHotelVisibilityOut,
+    PlanHotelVisibilityUpdate,
     PlatformConfigOut,
     PlatformConfigUpdate,
     PlatformDashboardOut,
@@ -368,6 +370,7 @@ async def list_plans(
 ) -> list[SubscriptionPlanOut]:
     """Plan catalogue. include_inactive=true powers the management page,
     where deactivated plans stay visible (item 27: deactivate, never delete)."""
+    hidden_counts = await admin_service.get_plan_hidden_counts(db)
     if include_inactive:
         from sqlalchemy import select
 
@@ -380,9 +383,19 @@ async def list_plans(
                 )
             )
         ).scalars()
-        return [SubscriptionPlanOut.model_validate(p) for p in rows]
+        return [
+            SubscriptionPlanOut.model_validate(p).model_copy(
+                update={"hidden_hotel_count": hidden_counts.get(p.id, 0)}
+            )
+            for p in rows
+        ]
     items = await sub_service.list_plans(db)
-    return [SubscriptionPlanOut.model_validate(p) for p in items]
+    return [
+        SubscriptionPlanOut.model_validate(p).model_copy(
+            update={"hidden_hotel_count": hidden_counts.get(p.id, 0)}
+        )
+        for p in items
+    ]
 
 
 @router.post("/plans", response_model=SubscriptionPlanOut, status_code=201)
@@ -426,6 +439,34 @@ async def update_plan(
         correlation_id=_correlation(request),
     )
     return SubscriptionPlanOut.model_validate(plan)
+
+
+@router.get("/plans/{plan_id}/hotels", response_model=PlanHotelVisibilityOut)
+async def get_plan_hotel_visibility(
+    plan_id: UUID,
+    _user: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+) -> PlanHotelVisibilityOut:
+    """List hotels with their Show/Hide toggle state for this subscription plan."""
+    return await admin_service.get_plan_hotel_visibility(db, plan_id)
+
+
+@router.put("/plans/{plan_id}/visibility", response_model=PlanHotelVisibilityOut)
+async def update_plan_hotel_visibility(
+    plan_id: UUID,
+    body: PlanHotelVisibilityUpdate,
+    request: Request,
+    user: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+) -> PlanHotelVisibilityOut:
+    """Save which hotels have this plan hidden (all others see it normally)."""
+    return await admin_service.update_plan_hotel_visibility(
+        db,
+        plan_id,
+        body.hidden_hotel_ids,
+        actor_id=user.id,
+        correlation_id=_correlation(request),
+    )
 
 
 @router.post("/hotels/{hotel_id}/subscription", response_model=SubscriptionOut)

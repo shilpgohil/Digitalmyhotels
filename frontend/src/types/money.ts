@@ -303,6 +303,21 @@ export interface SubscriptionPlanOut {
   duration_days: number;
   trial_days: number;
   is_active: boolean;
+  hidden_hotel_count?: number;
+}
+
+export interface PlanHotelVisibilityItemOut {
+  hotel_id: string;
+  hotel_name: string;
+  city: string | null;
+  status: string;
+  is_visible: boolean;
+}
+
+export interface PlanHotelVisibilityOut {
+  plan_id: string;
+  plan_name: string;
+  items: PlanHotelVisibilityItemOut[];
 }
 
 /** Partner-side renewal request (subscription payment awaiting verification). */

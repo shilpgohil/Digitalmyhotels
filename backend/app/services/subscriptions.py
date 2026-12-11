@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, utcnow
@@ -11,6 +11,7 @@ from app.models.hotel import Hotel
 from app.models.platform import (
     Subscription,
     SubscriptionPlan,
+    SubscriptionPlanHotelVisibility,
     SubscriptionRenewalRequest,
 )
 
@@ -108,22 +109,51 @@ async def assert_transactions_allowed(db: AsyncSession, hotel_id: UUID) -> None:
         )
 
 
-async def list_plans(db: AsyncSession) -> list[SubscriptionPlan]:
-    """Partner-facing catalogue: active, priced plans only.
+async def list_plans(
+    db: AsyncSession, *, hotel_id: UUID | None = None
+) -> list[SubscriptionPlan]:
+    """Partner-facing catalogue: active, priced plans visible to the hotel.
 
     Legacy trial/standard rows stay in the table for existing subscriptions
     but are hidden here (is_active=False) so the Choose Your Plan page
-    shows the current Figma tiers.
+    shows the current Figma tiers. When `hotel_id` is supplied, any plan
+    explicitly hidden for that hotel by the super admin is excluded.
     """
-    result = await db.execute(
-        select(SubscriptionPlan)
+    stmt = select(SubscriptionPlan).where(
+        SubscriptionPlan.is_active.is_(True),
+        SubscriptionPlan.price > 0,
+    )
+    if hotel_id is not None:
+        stmt = stmt.outerjoin(
+            SubscriptionPlanHotelVisibility,
+            (SubscriptionPlanHotelVisibility.plan_id == SubscriptionPlan.id)
+            & (SubscriptionPlanHotelVisibility.hotel_id == hotel_id),
+        ).where(func.coalesce(SubscriptionPlanHotelVisibility.is_visible, True).is_(True))
+
+    result = await db.execute(stmt.order_by(SubscriptionPlan.duration_days.asc()))
+    return list(result.scalars().all())
+
+
+async def is_plan_visible_to_hotel(
+    db: AsyncSession, *, plan_id: UUID, hotel_id: UUID
+) -> bool:
+    """Return True if the plan is active, priced, and not hidden for this hotel."""
+    stmt = (
+        select(func.coalesce(SubscriptionPlanHotelVisibility.is_visible, True))
+        .select_from(SubscriptionPlan)
+        .outerjoin(
+            SubscriptionPlanHotelVisibility,
+            (SubscriptionPlanHotelVisibility.plan_id == SubscriptionPlan.id)
+            & (SubscriptionPlanHotelVisibility.hotel_id == hotel_id),
+        )
         .where(
+            SubscriptionPlan.id == plan_id,
             SubscriptionPlan.is_active.is_(True),
             SubscriptionPlan.price > 0,
         )
-        .order_by(SubscriptionPlan.duration_days.asc())
     )
-    return list(result.scalars().all())
+    visible = await db.scalar(stmt)
+    return bool(visible)
 
 
 async def assign_plan(
@@ -259,6 +289,11 @@ async def create_renewal_request(
     payment_mode: str | None = None,
     note: str | None = None,
 ) -> SubscriptionRenewalRequest:
+    if not await is_plan_visible_to_hotel(db, plan_id=plan.id, hotel_id=hotel_id):
+        raise ForbiddenError(
+            "This plan is not available for your hotel.",
+            code="plan_hidden_for_hotel",
+        )
     pending = await db.scalar(
         select(SubscriptionRenewalRequest.id).where(
             SubscriptionRenewalRequest.hotel_id == hotel_id,

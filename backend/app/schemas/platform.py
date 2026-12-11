@@ -64,6 +64,25 @@ class SubscriptionPlanOut(ORMModel):
     duration_days: int
     trial_days: int
     is_active: bool
+    hidden_hotel_count: int = 0
+
+
+class PlanHotelVisibilityItemOut(BaseModel):
+    hotel_id: UUID
+    hotel_name: str
+    city: str | None = None
+    status: str
+    is_visible: bool
+
+
+class PlanHotelVisibilityOut(BaseModel):
+    plan_id: UUID
+    plan_name: str
+    items: list[PlanHotelVisibilityItemOut]
+
+
+class PlanHotelVisibilityUpdate(BaseModel):
+    hidden_hotel_ids: list[UUID] = Field(default_factory=list, max_length=5000)
 
 
 class SubscriptionPlanCreate(BaseModel):

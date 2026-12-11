@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, EyeOff, Pencil, Power } from "lucide-react";
+import { Eye, EyeOff, Pencil, Power, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,13 +28,14 @@ import {
 } from "@/components/ui/dialog";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { fmtINR } from "@/lib/formatting";
-import type { SubscriptionPlanOut } from "@/types/money";
+import type { PlanHotelVisibilityOut, SubscriptionPlanOut } from "@/types/money";
 
 export default function AdminPlansPage() {
   const t = useTranslations("admin");
   const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<SubscriptionPlanOut | null>(null);
+  const [visibilityTarget, setVisibilityTarget] = useState<SubscriptionPlanOut | null>(null);
 
   const plans = useQuery({
     queryKey: ["admin-plans", "all"],
@@ -44,6 +45,7 @@ export default function AdminPlansPage() {
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-plans"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-plan-visibility"] });
     queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
     queryClient.invalidateQueries({ queryKey: ["subscription-me"] });
   };
@@ -91,21 +93,34 @@ export default function AdminPlansPage() {
               key={p.id}
               className={`rounded-lg border bg-card p-5 ${p.is_active ? "" : "opacity-60"}`}
             >
-              <div className="flex items-start justify-between">
-                <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <p className="font-display text-xl capitalize">{p.name}</p>
                   {/* First letter uppercase (client 09/2026 common change) */}
                   <p className="mt-1 text-sm text-muted-foreground capitalize">{p.code}</p>
                 </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-label font-semibold ${
-                    p.is_active
-                      ? "bg-success-bg text-success"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {p.is_active ? t("planActive") : t("planInactive")}
-                </span>
+                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-label font-semibold ${
+                      (p.hidden_hotel_count ?? 0) === 0
+                        ? "bg-muted text-muted-foreground"
+                        : "bg-warning-bg text-warning"
+                    }`}
+                  >
+                    {(p.hidden_hotel_count ?? 0) === 0
+                      ? t("visibilityAllHotels")
+                      : t("visibilityHiddenCount", { count: p.hidden_hotel_count ?? 0 })}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-label font-semibold ${
+                      p.is_active
+                        ? "bg-success-bg text-success"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {p.is_active ? t("planActive") : t("planInactive")}
+                  </span>
+                </div>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 {p.mrp_price && Number(p.mrp_price) > Number(p.price) && (
@@ -121,10 +136,14 @@ export default function AdminPlansPage() {
               <p className="text-sm text-muted-foreground">
                 {p.duration_days} {t("days")} · {p.trial_days} {t("trialDays")}
               </p>
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
                   <Pencil className="size-3.5" aria-hidden />
                   {tc("edit")}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setVisibilityTarget(p)}>
+                  <SlidersHorizontal className="size-3.5" aria-hidden />
+                  {t("hotelVisibility")}
                 </Button>
                 <Button
                   size="sm"
@@ -143,6 +162,11 @@ export default function AdminPlansPage() {
         <EditPlanDialog
           plan={editing}
           onClose={() => setEditing(null)}
+          onDone={invalidate}
+        />
+        <HotelVisibilityDialog
+          plan={visibilityTarget}
+          onClose={() => setVisibilityTarget(null)}
           onDone={invalidate}
         />
       </div>
@@ -349,6 +373,247 @@ function EditPlanDialog({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function HotelVisibilityDialog({
+  plan,
+  onClose,
+  onDone,
+}: {
+  readonly plan: SubscriptionPlanOut | null;
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}) {
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const [search, setSearch] = useState("");
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
+  const [error, setError] = useState<string | null>(null);
+
+  const hotelsQuery = useQuery({
+    queryKey: ["admin-plan-visibility", plan?.id],
+    queryFn: () =>
+      apiFetch<PlanHotelVisibilityOut>(`/api/v1/super-admin/plans/${plan!.id}/hotels`),
+    enabled: !!plan,
+    staleTime: 0,
+  });
+
+  useEffect(() => {
+    setSearch("");
+    setError(null);
+    if (!hotelsQuery.data) {
+      setHiddenIds(new Set());
+      return;
+    }
+    setHiddenIds(
+      new Set(
+        hotelsQuery.data.items.filter((h) => !h.is_visible).map((h) => h.hotel_id),
+      ),
+    );
+  }, [plan?.id, hotelsQuery.data]);
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<PlanHotelVisibilityOut>(
+        `/api/v1/super-admin/plans/${plan!.id}/visibility`,
+        {
+          method: "PUT",
+          body: { hidden_hotel_ids: Array.from(hiddenIds) },
+        },
+      ),
+    onSuccess: () => {
+      toast.success(t("visibilitySaved"));
+      onDone();
+      onClose();
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : tc("error")),
+  });
+
+  const allItems = hotelsQuery.data?.items ?? [];
+  const q = search.trim().toLowerCase();
+  const filtered = allItems.filter(
+    (h) =>
+      !q ||
+      h.hotel_name.toLowerCase().includes(q) ||
+      (h.city ?? "").toLowerCase().includes(q),
+  );
+  const shownCount = allItems.length - hiddenIds.size;
+
+  const toggleHotel = (hotelId: string) => {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(hotelId)) next.delete(hotelId);
+      else next.add(hotelId);
+      return next;
+    });
+  };
+
+  return (
+    <Dialog open={!!plan} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-lg max-h-[88dvh] flex flex-col p-0 overflow-hidden gap-0">
+        <DialogHeader className="p-4 sm:p-5 pb-3 pr-12 mb-0 border-b shrink-0">
+          <DialogTitle className="capitalize">
+            {plan ? t("visibilityModalTitle", { name: plan.name }) : ""}
+          </DialogTitle>
+          {plan && (
+            <p className="text-xs text-muted-foreground">
+              {fmtINR(plan.price)} · {plan.duration_days} {t("days")}
+            </p>
+          )}
+        </DialogHeader>
+
+        <div className="p-4 sm:p-5 pb-2.5 border-b shrink-0 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("visibilitySearchPlaceholder")}
+                className="h-9 pl-8 pr-8 text-sm"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label={tc("clear")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={hotelsQuery.isLoading || allItems.length === 0}
+                onClick={() => setHiddenIds(new Set())}
+              >
+                {t("visibilityShowAll")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={hotelsQuery.isLoading || allItems.length === 0}
+                onClick={() => setHiddenIds(new Set(allItems.map((h) => h.hotel_id)))}
+              >
+                {t("visibilityHideAll")}
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto min-h-0 px-4 sm:px-5 py-3">
+          {hotelsQuery.isLoading && (
+            <div className="space-y-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-lg" />
+              ))}
+            </div>
+          )}
+          {hotelsQuery.isError && (
+            <p className="py-6 text-center text-sm text-danger">
+              {hotelsQuery.error instanceof ApiError ? hotelsQuery.error.message : tc("error")}{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => hotelsQuery.refetch()}
+              >
+                {tc("retry")}
+              </button>
+            </p>
+          )}
+          {hotelsQuery.data && filtered.length === 0 && (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              {t("visibilityNoHotels")}
+            </p>
+          )}
+          {hotelsQuery.data && filtered.length > 0 && (
+            <div className="divide-y rounded-lg border">
+              {filtered.map((h) => {
+                const shown = !hiddenIds.has(h.hotel_id);
+                return (
+                  <div
+                    key={h.hotel_id}
+                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors ${
+                      shown ? "bg-card" : "bg-muted/30"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p
+                        className={`truncate text-sm font-medium ${
+                          shown ? "text-foreground" : "text-muted-foreground line-through"
+                        }`}
+                      >
+                        {h.hotel_name}
+                      </p>
+                      {h.city && (
+                        <p className="truncate text-xs text-muted-foreground">{h.city}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={shown}
+                      onClick={() => toggleHotel(h.hotel_id)}
+                      className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md px-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className={shown ? "text-success" : "text-muted-foreground"}>
+                        {shown ? t("visibilityShown") : t("visibilityHidden")}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                          shown ? "bg-success" : "bg-slate-300"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block size-4 rounded-full bg-white shadow-xs transition-transform ${
+                            shown ? "translate-x-6" : "translate-x-1"
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {error && (
+            <p className="mt-3 text-sm text-danger" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+
+        <DialogFooter className="m-0 p-4 sm:p-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t bg-muted/10 shrink-0 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs text-muted-foreground">
+            {hotelsQuery.data
+              ? t("visibilitySummary", { shown: shownCount, total: allItems.length })
+              : ""}
+          </span>
+          <div className="flex w-full sm:w-auto justify-end gap-2">
+            <DialogClose className="inline-flex h-[42px] items-center rounded-lg bg-[#d1d1d1] px-5 text-sm font-medium text-foreground hover:bg-[#bebebe] transition-colors">
+              {tc("cancel")}
+            </DialogClose>
+            <Button
+              type="button"
+              disabled={hotelsQuery.isLoading || saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              {saveMutation.isPending ? tc("saving") : tc("save")}
+            </Button>
+          </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

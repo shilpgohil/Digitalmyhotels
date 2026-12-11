@@ -35,7 +35,7 @@ async def list_plans(
     tenant: TenantContext = Depends(require_permissions(Permission.HOTEL_VIEW)),
     db: AsyncSession = Depends(get_db),
 ) -> list[SubscriptionPlanOut]:
-    items = await sub_service.list_plans(db)
+    items = await sub_service.list_plans(db, hotel_id=tenant.require_hotel())
     return [SubscriptionPlanOut.model_validate(p) for p in items]
 
 
