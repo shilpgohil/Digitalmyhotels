@@ -9,7 +9,7 @@
  *   "Choose Plan" list but is never deleted (existing subscriptions keep it).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -392,6 +392,7 @@ function HotelVisibilityDialog({
   const [search, setSearch] = useState("");
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
+  const seededForRef = useRef<string | null>(null);
 
   const hotelsQuery = useQuery({
     queryKey: ["admin-plan-visibility", plan?.id],
@@ -399,20 +400,30 @@ function HotelVisibilityDialog({
       apiFetch<PlanHotelVisibilityOut>(`/api/v1/super-admin/plans/${plan!.id}/hotels`),
     enabled: !!plan,
     staleTime: 0,
+    refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
-    setSearch("");
-    setError(null);
-    if (!hotelsQuery.data) {
+    if (!plan?.id) {
+      seededForRef.current = null;
+      setSearch("");
+      setError(null);
       setHiddenIds(new Set());
       return;
     }
-    setHiddenIds(
-      new Set(
-        hotelsQuery.data.items.filter((h) => !h.is_visible).map((h) => h.hotel_id),
-      ),
-    );
+    if (seededForRef.current !== plan.id) {
+      seededForRef.current = null;
+      setSearch("");
+      setError(null);
+    }
+    if (hotelsQuery.data && seededForRef.current !== plan.id) {
+      seededForRef.current = plan.id;
+      setHiddenIds(
+        new Set(
+          hotelsQuery.data.items.filter((h) => !h.is_visible).map((h) => h.hotel_id),
+        ),
+      );
+    }
   }, [plan?.id, hotelsQuery.data]);
 
   const saveMutation = useMutation({
@@ -453,8 +464,8 @@ function HotelVisibilityDialog({
 
   return (
     <Dialog open={!!plan} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-lg max-h-[88dvh] flex flex-col p-0 overflow-hidden gap-0">
-        <DialogHeader className="p-4 sm:p-5 pb-3 pr-12 mb-0 border-b shrink-0">
+      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-lg h-[min(88dvh,680px)] max-h-[90dvh] flex flex-col min-h-0 p-0 overflow-hidden gap-0">
+        <DialogHeader className="p-3.5 sm:p-5 pb-2.5 sm:pb-3 pr-12 mb-0 border-b shrink-0">
           <DialogTitle className="capitalize">
             {plan ? t("visibilityModalTitle", { name: plan.name }) : ""}
           </DialogTitle>
@@ -465,7 +476,7 @@ function HotelVisibilityDialog({
           )}
         </DialogHeader>
 
-        <div className="p-4 sm:p-5 pb-2.5 border-b shrink-0 space-y-2.5">
+        <div className="p-3.5 sm:p-5 py-2.5 border-b shrink-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[180px]">
               <Search
@@ -473,17 +484,20 @@ function HotelVisibilityDialog({
                 aria-hidden
               />
               <Input
+                type="search"
+                inputMode="search"
+                autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("visibilitySearchPlaceholder")}
-                className="h-9 pl-8 pr-8 text-sm"
+                className="h-10 sm:h-9 pl-8 pr-8 text-base sm:text-sm"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label={tc("clear")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
@@ -494,8 +508,14 @@ function HotelVisibilityDialog({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={hotelsQuery.isLoading || allItems.length === 0}
-                onClick={() => setHiddenIds(new Set())}
+                disabled={hotelsQuery.isLoading || filtered.length === 0}
+                onClick={() => {
+                  setHiddenIds((prev) => {
+                    const next = new Set(prev);
+                    for (const h of filtered) next.delete(h.hotel_id);
+                    return next;
+                  });
+                }}
               >
                 {t("visibilityShowAll")}
               </Button>
@@ -503,8 +523,14 @@ function HotelVisibilityDialog({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={hotelsQuery.isLoading || allItems.length === 0}
-                onClick={() => setHiddenIds(new Set(allItems.map((h) => h.hotel_id)))}
+                disabled={hotelsQuery.isLoading || filtered.length === 0}
+                onClick={() => {
+                  setHiddenIds((prev) => {
+                    const next = new Set(prev);
+                    for (const h of filtered) next.add(h.hotel_id);
+                    return next;
+                  });
+                }}
               >
                 {t("visibilityHideAll")}
               </Button>
@@ -512,7 +538,7 @@ function HotelVisibilityDialog({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto min-h-0 px-4 sm:px-5 py-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-3.5 sm:px-5 py-3">
           {hotelsQuery.isLoading && (
             <div className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -565,7 +591,7 @@ function HotelVisibilityDialog({
                       role="switch"
                       aria-checked={shown}
                       onClick={() => toggleHotel(h.hotel_id)}
-                      className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md px-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-[44px] shrink-0 touch-manipulation items-center gap-2 rounded-md px-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className={shown ? "text-success" : "text-muted-foreground"}>
                         {shown ? t("visibilityShown") : t("visibilityHidden")}
