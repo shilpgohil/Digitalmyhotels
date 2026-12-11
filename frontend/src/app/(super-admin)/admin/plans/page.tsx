@@ -464,81 +464,83 @@ function HotelVisibilityDialog({
 
   return (
     <Dialog open={!!plan} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-lg h-[min(88dvh,680px)] max-h-[90dvh] flex flex-col min-h-0 p-0 overflow-hidden gap-0">
-        <DialogHeader className="p-3.5 sm:p-5 pb-2.5 sm:pb-3 pr-12 mb-0 border-b shrink-0">
-          <DialogTitle className="capitalize">
-            {plan ? t("visibilityModalTitle", { name: plan.name }) : ""}
-          </DialogTitle>
-          {plan && (
-            <p className="text-xs text-muted-foreground">
-              {fmtINR(plan.price)} · {plan.duration_days} {t("days")}
-            </p>
-          )}
-        </DialogHeader>
+      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] sm:max-w-lg max-h-[88dvh] flex flex-col p-0 gap-0 overflow-y-auto overflow-x-hidden">
+        <div className="sticky top-0 z-10 bg-white border-b shrink-0">
+          <DialogHeader className="p-3.5 sm:p-5 pb-2.5 sm:pb-3 pr-12 mb-0 border-b">
+            <DialogTitle className="capitalize">
+              {plan ? t("visibilityModalTitle", { name: plan.name }) : ""}
+            </DialogTitle>
+            {plan && (
+              <p className="text-xs text-muted-foreground">
+                {fmtINR(plan.price)} · {plan.duration_days} {t("days")}
+              </p>
+            )}
+          </DialogHeader>
 
-        <div className="p-3.5 sm:p-5 py-2.5 border-b shrink-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                inputMode="search"
-                autoComplete="off"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("visibilitySearchPlaceholder")}
-                className="h-10 sm:h-9 pl-8 pr-8 text-base sm:text-sm"
-              />
-              {search && (
-                <button
+          <div className="p-3.5 sm:p-5 py-2.5 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[180px]">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  inputMode="search"
+                  autoComplete="off"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t("visibilitySearchPlaceholder")}
+                  className="h-10 sm:h-9 pl-8 pr-8 text-base sm:text-sm"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label={tc("clear")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
                   type="button"
-                  onClick={() => setSearch("")}
-                  aria-label={tc("clear")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  size="sm"
+                  variant="outline"
+                  disabled={hotelsQuery.isLoading || filtered.length === 0}
+                  onClick={() => {
+                    setHiddenIds((prev) => {
+                      const next = new Set(prev);
+                      for (const h of filtered) next.delete(h.hotel_id);
+                      return next;
+                    });
+                  }}
                 >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={hotelsQuery.isLoading || filtered.length === 0}
-                onClick={() => {
-                  setHiddenIds((prev) => {
-                    const next = new Set(prev);
-                    for (const h of filtered) next.delete(h.hotel_id);
-                    return next;
-                  });
-                }}
-              >
-                {t("visibilityShowAll")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={hotelsQuery.isLoading || filtered.length === 0}
-                onClick={() => {
-                  setHiddenIds((prev) => {
-                    const next = new Set(prev);
-                    for (const h of filtered) next.add(h.hotel_id);
-                    return next;
-                  });
-                }}
-              >
-                {t("visibilityHideAll")}
-              </Button>
+                  {t("visibilityShowAll")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={hotelsQuery.isLoading || filtered.length === 0}
+                  onClick={() => {
+                    setHiddenIds((prev) => {
+                      const next = new Set(prev);
+                      for (const h of filtered) next.add(h.hotel_id);
+                      return next;
+                    });
+                  }}
+                >
+                  {t("visibilityHideAll")}
+                </Button>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-3.5 sm:px-5 py-3">
+        <div className="flex-1 px-3.5 sm:px-5 py-3">
           {hotelsQuery.isLoading && (
             <div className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -621,7 +623,7 @@ function HotelVisibilityDialog({
           )}
         </div>
 
-        <DialogFooter className="m-0 p-4 sm:p-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t bg-muted/10 shrink-0 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <DialogFooter className="sticky bottom-0 z-10 m-0 p-4 sm:p-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t bg-white/95 backdrop-blur-xs shrink-0 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-xs text-muted-foreground">
             {hotelsQuery.data
               ? t("visibilitySummary", { shown: shownCount, total: allItems.length })
