@@ -39,8 +39,10 @@ import { liveNameCase, sanitizeAadhaarOcr, sanitizeGuestPhone } from "@/lib/inpu
 import { MaskedIdInput } from "@/components/checkin/masked-id-input";
 import { AutofillBanner, AutofillSkeletonBanner } from "@/components/checkin/autofill-banner";
 import { useCoordinatedIdScan } from "@/lib/use-coordinated-id-scan";
+import { InlineCameraCapture } from "@/components/checkin/inline-camera-capture";
 import type { ForeignGuestIn, GuestCreatePayload } from "@/types/stay";
 
+export { InlineCameraCapture } from "@/components/checkin/inline-camera-capture";
 export { MaskedIdInput } from "@/components/checkin/masked-id-input";
 export { AutofillBanner, AutofillSkeletonBanner } from "@/components/checkin/autofill-banner";
 
@@ -51,112 +53,6 @@ export type DocSide = "front" | "back" | "selfie";
 export interface QueuedDoc {
   side: DocSide;
   file: File;
-}
-
-// ─── Inline camera capture (desktop selfie) ──────────────────────────────────
-
-/**
- * Inline camera view for desktop selfie capture — opens the front camera via
- * getUserMedia, captures a frame to canvas and returns it as a File.
- */
-export function InlineCameraCapture({
-  onCapture,
-  onClose,
-}: {
-  readonly onCapture: (file: File) => void;
-  readonly onClose: () => void;
-}) {
-  const t = useTranslations("checkin");
-  const tc = useTranslations("common");
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("unsupported");
-        }
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
-          audio: false,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-        setReady(true);
-      } catch {
-        toast.error(t("cameraUnavailable"));
-        onCloseRef.current();
-      }
-    })();
-    return () => {
-      cancelled = true;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    };
-  }, [t]);
-
-  const capture = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          toast.error(t("captureFailed"));
-          return;
-        }
-        onCapture(new File([blob], "selfie.jpg", { type: "image/jpeg" }));
-        onClose();
-      },
-      "image/jpeg",
-      0.92,
-    );
-  };
-
-  return (
-    <div className="space-y-2 rounded-lg border border-gold-400 bg-white p-2">
-      {/* Mirrored preview like a front camera */}
-      <video
-        ref={videoRef}
-        muted
-        playsInline
-        className="w-full rounded-md bg-black -scale-x-100"
-      />
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={capture}
-          disabled={!ready}
-          className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-navy-900 px-2 text-xs font-semibold text-white hover:bg-navy-900/90 disabled:opacity-50"
-        >
-          <Camera className="size-3.5" aria-hidden />
-          {t("capture")}
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex h-8 items-center justify-center rounded-lg border px-2 text-xs font-medium hover:bg-muted"
-        >
-          {tc("cancel")}
-        </button>
-      </div>
-    </div>
-  );
 }
 
 // ─── Queued document upload tile ─────────────────────────────────────────────
@@ -332,6 +228,7 @@ export function QueuedDocUpload({
       )}
       {cameraOpen && (
         <InlineCameraCapture
+          initialFacing={side === "selfie" ? "user" : "environment"}
           onCapture={(file) => onFile(file)}
           onClose={() => setCameraOpen(false)}
         />
@@ -631,6 +528,7 @@ export function DocUpload({
       )}
       {cameraOpen && (
         <InlineCameraCapture
+          initialFacing={side === "selfie" ? "user" : "environment"}
           onCapture={(file) => onFile(file)}
           onClose={() => setCameraOpen(false)}
         />

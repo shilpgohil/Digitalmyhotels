@@ -982,6 +982,7 @@ function DocUpload({
       )}
       {cameraOpen && (
         <InlineCameraCapture
+          initialFacing={side === "selfie" ? "user" : "environment"}
           onCapture={(file) => onFile(file)}
           onClose={() => setCameraOpen(false)}
         />
@@ -1260,6 +1261,7 @@ function QueuedDocUpload({
       )}
       {cameraOpen && (
         <InlineCameraCapture
+          initialFacing={side === "selfie" ? "user" : "environment"}
           onCapture={(file) => onFile(file)}
           onClose={() => setCameraOpen(false)}
         />

@@ -15,11 +15,15 @@ import { Camera, FlipHorizontal, Upload } from "lucide-react";
 interface InlineCameraCaptureProps {
   onCapture: (file: File) => void;
   onClose: () => void;
-  /** Starting camera direction. Defaults to "user" (front) for selfies. */
+  /** Starting camera direction. Defaults to "environment" (back camera) for ID proofs. */
   initialFacing?: "user" | "environment";
 }
 
-export function InlineCameraCapture({ onCapture, onClose, initialFacing = "user" }: InlineCameraCaptureProps) {
+export function InlineCameraCapture({
+  onCapture,
+  onClose,
+  initialFacing = "environment",
+}: InlineCameraCaptureProps) {
   const t = useTranslations("checkin");
   const tc = useTranslations("common");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -29,6 +33,9 @@ export function InlineCameraCapture({ onCapture, onClose, initialFacing = "user"
   onCloseRef.current = onClose;
   const [ready, setReady] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">(initialFacing);
+  useEffect(() => {
+    setFacing(initialFacing);
+  }, [initialFacing]);
 
   // Start (or restart) the camera stream whenever `facing` changes.
   useEffect(() => {
@@ -44,10 +51,62 @@ export function InlineCameraCapture({ onCapture, onClose, initialFacing = "user"
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error("unsupported");
         }
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facing } },
-          audio: false,
-        });
+        const constraintsList: MediaStreamConstraints[] = [
+          {
+            video: {
+              facingMode: { ideal: facing },
+              width: { ideal: 2560 },
+              height: { ideal: 1440 },
+            },
+            audio: false,
+          },
+          {
+            video: {
+              facingMode: { ideal: facing },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false,
+          },
+          {
+            video: { facingMode: { ideal: facing } },
+            audio: false,
+          },
+        ];
+        let stream: MediaStream | null = null;
+        let lastError: unknown;
+        for (const constraints of constraintsList) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            break;
+          } catch (err) {
+            lastError = err;
+            if (
+              err instanceof DOMException &&
+              (err.name === "NotAllowedError" || err.name === "NotFoundError")
+            ) {
+              throw err;
+            }
+          }
+        }
+        if (!stream) {
+          throw lastError ?? new Error("Could not open camera stream");
+        }
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack && typeof videoTrack.getCapabilities === "function") {
+          try {
+            const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
+              focusMode?: string[];
+            };
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+              await videoTrack.applyConstraints({
+                advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+              });
+            }
+          } catch {
+            // Best-effort continuous autofocus; ignore if unsupported.
+          }
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -87,7 +146,7 @@ export function InlineCameraCapture({ onCapture, onClose, initialFacing = "user"
         onClose();
       },
       "image/jpeg",
-      0.92,
+      0.95,
     );
   };
 
